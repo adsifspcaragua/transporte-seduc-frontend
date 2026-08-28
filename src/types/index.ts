@@ -1,4 +1,5 @@
 export type * from "./auth";
+export type * from "./classificacao";
 export type * from "./estudante";
 export type * from "./inscricao";
 export type * from "./linha";

@@ -3,6 +3,7 @@
 import axios from "axios";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/buttons";
@@ -344,6 +345,12 @@ export function AreaEstudanteWorkspace({
                 >
                   Continuar
                 </Button>
+                <Link
+                  className="block text-center text-sm font-semibold text-brand-600 hover:underline"
+                  href="/classificacao"
+                >
+                  Consultar a classificação da lista de espera
+                </Link>
               </form>
             )}
           </div>
