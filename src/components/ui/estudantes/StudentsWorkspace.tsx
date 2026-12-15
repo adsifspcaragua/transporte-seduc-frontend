@@ -302,10 +302,10 @@ function getDaysOfWeekLabel(value: Estudante["days_of_week"]) {
 }
 
 function getShiftLabel(value?: number | null) {
+  // Mesmos valores do cadastro e da edição: o backend aceita só 1 e 2.
   const labels: Record<number, string> = {
-    1: "Manhã",
-    2: "Tarde",
-    3: "Noite",
+    1: "Matutino",
+    2: "Noturno",
   };
 
   if (!value) return "Não informado";
