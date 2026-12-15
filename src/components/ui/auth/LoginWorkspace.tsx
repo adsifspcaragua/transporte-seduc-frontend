@@ -1,7 +1,7 @@
 "use client";
 
 import axios from "axios";
-import { ArrowRight, LogIn } from "lucide-react";
+import { ArrowRight, ListOrdered, LogIn } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -476,6 +476,17 @@ export function LoginWorkspace({ portal }: { portal: AuthPortal }) {
           sizes="63vw"
           className="rounded-bl-[15%] object-cover"
         />
+        {/* Transparencia: a fila da lista de espera e publica, entao fica na
+            primeira tela que qualquer pessoa ve, e nao escondida atras do
+            login. A versao para celular fica no fim do cartao, porque a foto
+            so aparece a partir do `lg`. */}
+        <Link
+          href="/classificacao"
+          className="absolute right-8 top-8 z-10 inline-flex h-11 items-center gap-2 rounded-lg border border-white/70 bg-brand-800/40 px-5 text-sm font-semibold text-white shadow-sm backdrop-blur-sm transition-colors hover:border-white hover:bg-brand-800/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <ListOrdered aria-hidden="true" className="size-5" />
+          Lista de espera (transparência)
+        </Link>
       </div>
 
       <section className="relative order-1 flex min-h-screen w-full min-w-0 flex-1 items-center justify-center overflow-hidden px-6 py-8 lg:h-full lg:min-h-0 lg:px-12">
@@ -679,6 +690,13 @@ export function LoginWorkspace({ portal }: { portal: AuthPortal }) {
                   : "Acesse o Portal do Estudante."}
               </Link>
             </p>
+            <Link
+              href="/classificacao"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-brand-600/20 bg-surface-primary px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-600/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden"
+            >
+              <ListOrdered aria-hidden="true" className="size-4" />
+              Lista de espera (transparência)
+            </Link>
           </div>
 
           <p className="text-center text-sm text-content-muted">
