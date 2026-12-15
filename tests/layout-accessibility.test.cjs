@@ -8,6 +8,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const ts = require("typescript");
 
 const cache = new Map();
+let currentUser = null;
 function loadComponent(file) {
   const absolute = path.resolve(__dirname, "..", file);
   if (cache.has(absolute)) return cache.get(absolute);
@@ -38,7 +39,7 @@ function loadComponent(file) {
           };
         }
         if (name === "@/hooks/use-auth") {
-          return { useAuth: () => ({ user: null, signOut: () => {} }) };
+          return { useAuth: () => ({ user: currentUser, signOut: () => {} }) };
         }
         if (name === "@/services/api/modules/profile") {
           return { profileService: {} };
@@ -115,4 +116,20 @@ test("mobile navigation trigger exposes its state and targets the sidebar dialog
     }),
   );
   assert.match(html, /<dialog[^>]*id="mobile-sidebar"/);
+});
+
+test("header shows the signed-in user's role instead of a fixed label", () => {
+  currentUser = { id: 2, name: "Gestora", roles: ["gestor"] };
+  try {
+    const html = renderToStaticMarkup(
+      React.createElement(AppHeader, {
+        isMobileSidebarOpen: false,
+        onOpenMobileSidebar: noop,
+      }),
+    );
+    assert.match(html, />Gestor</);
+    assert.doesNotMatch(html, />Admin</);
+  } finally {
+    currentUser = null;
+  }
 });

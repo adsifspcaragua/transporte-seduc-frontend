@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { PerfilAvatar } from "@/components/ui/perfil/PerfilAvatar";
+import { getUserRoleLabel } from "@/components/ui/users/userPresentation";
 import { useAuth } from "@/hooks/use-auth";
 import { useAuthz } from "@/hooks/use-authz";
 import { cn } from "@/utils/cn";
@@ -105,7 +106,7 @@ export function AppHeader({
                 {user?.name ?? "Gestor UNIBUS"}
               </span>
               <span className="block text-xs font-medium leading-4 text-brand-600/75">
-                Admin
+                {user ? getUserRoleLabel(user.roles[0]) : null}
               </span>
             </span>
             <ChevronDown
