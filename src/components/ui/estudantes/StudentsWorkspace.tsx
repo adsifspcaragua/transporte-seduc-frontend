@@ -9,12 +9,14 @@ import {
   FileText,
   GraduationCap,
   IdCard,
+  KeyRound,
   MessageSquareText,
   Pencil,
   Trash2,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/buttons";
 import { QueryFeedback } from "@/components/feedback/QueryFeedback";
 import { SearchInput } from "@/components/form/inputs";
 import { Skeleton } from "@/components/loading";
@@ -37,8 +39,12 @@ import {
   type StudentFilters,
   StudentsFilterDropdown,
 } from "@/components/ui/estudantes/StudentsFilterDropdown";
-import { PageHeader } from "@/components/ui/layout/PageHeader";
+import {
+  getPortalAccessCreatedMessage,
+  getPortalAccessState,
+} from "@/components/ui/estudantes/studentAccountPresentation";
 import { FilterBar } from "@/components/ui/layout/FilterBar";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import { useAuthz } from "@/hooks/use-authz";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { estudanteService } from "@/services/api/modules/estudante";
@@ -48,6 +54,7 @@ import {
 } from "@/services/api/page-queries";
 import { getQuerySessionVersion } from "@/services/api/query-cache";
 import type {
+  ContaEstudanteCriada,
   Estudante,
   PaginatedEstudantes,
   UpdateEstudantePayload,
@@ -573,6 +580,23 @@ function getStudentDeleteErrorMessage(error: unknown) {
   return "Não foi possível deletar o estudante.";
 }
 
+function getStudentAccountErrorMessage(error: unknown) {
+  if (axios.isAxiosError<ApiErrorPayload>(error)) {
+    if (error.response?.status === 403) {
+      return "Você não tem permissão para criar o acesso deste estudante.";
+    }
+
+    // 409 e 422 trazem o motivo exato (conta já existe, e-mail em uso,
+    // benefício inativo).
+    return (
+      error.response?.data?.message ??
+      "Não foi possível criar o acesso ao portal."
+    );
+  }
+
+  return "Não foi possível criar o acesso ao portal.";
+}
+
 function getStudentUpdateErrorMessage(error: unknown) {
   if (axios.isAxiosError<ApiErrorPayload>(error)) {
     if (error.response?.status === 403) {
@@ -889,6 +913,25 @@ export function StudentsWorkspace({
     }
   }
 
+  async function handleCreateAccess(student: Estudante) {
+    const sessionVersion = getQuerySessionVersion();
+    const conta = await estudanteService.createAccount(student.id);
+    if (sessionVersion !== getQuerySessionVersion()) return conta;
+
+    const withAccess = (current: Estudante) =>
+      current.id === student.id
+        ? { ...current, user_id: conta.user_id }
+        : current;
+    setSelectedStudent((current) => (current ? withAccess(current) : current));
+    studentsQuery.updateData(
+      sessionVersion,
+      (current) => ({ ...current, data: current.data.map(withAccess) }),
+      ...listArgs,
+    );
+
+    return conta;
+  }
+
   function handlePerPageChange(nextPerPage: number) {
     setPerPage(nextPerPage);
     setPage(1);
@@ -1035,9 +1078,11 @@ export function StudentsWorkspace({
       />
 
       <StudentDetailsModal
+        canCreateAccess={canEdit}
         institutionNamesById={institutionNamesById}
         lineNamesById={lineNamesById}
         onClose={() => setSelectedStudent(null)}
+        onCreateAccess={handleCreateAccess}
         open={Boolean(selectedStudent)}
         student={selectedStudent}
       />
@@ -1109,16 +1154,137 @@ function StudentDocumentLink({
   );
 }
 
+function StudentPortalAccess({
+  canCreate,
+  onCreate,
+  student,
+}: {
+  canCreate: boolean;
+  onCreate: (student: Estudante) => Promise<ContaEstudanteCriada>;
+  student: Estudante;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const state = getPortalAccessState(student, canCreate);
+
+  // Cada ficha começa sem a confirmação e sem os avisos da anterior.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reinicia ao trocar de estudante
+  useEffect(() => {
+    setConfirming(false);
+    setError("");
+    setSuccess("");
+  }, [student.id]);
+
+  async function handleCreate() {
+    try {
+      setLoading(true);
+      setError("");
+      const conta = await onCreate(student);
+      setConfirming(false);
+      setSuccess(
+        getPortalAccessCreatedMessage(student.email, conta.convite_enviado),
+      );
+    } catch (createError) {
+      setError(getStudentAccountErrorMessage(createError));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const messages: Record<typeof state, string> = {
+    "com-acesso":
+      "O estudante já tem acesso. Ele entra no Portal do Estudante com o CPF e a senha que definiu.",
+    inativo: "Só estudantes com o benefício ativo recebem acesso ao portal.",
+    "sem-email":
+      "Cadastre o e-mail do estudante para criar o acesso: o link para definir a senha vai para esse e-mail.",
+    "pode-criar":
+      "O estudante ainda não tem acesso ao portal, onde consulta o transporte e registra a presença.",
+    "sem-permissao": "O estudante ainda não tem acesso ao portal.",
+  };
+
+  return (
+    <div className="space-y-3">
+      {success ? (
+        <output className="block rounded-md bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
+          {success}
+        </output>
+      ) : (
+        <p className="text-sm text-slate-700">{messages[state]}</p>
+      )}
+
+      {state === "pode-criar" && !confirming && (
+        <Button
+          fullWidth={false}
+          leftIcon={<KeyRound />}
+          onClick={() => {
+            setError("");
+            setConfirming(true);
+          }}
+          size="sm"
+          variant="primary"
+        >
+          Criar acesso ao portal
+        </Button>
+      )}
+
+      {state === "pode-criar" && confirming && (
+        <div className="space-y-3 rounded-md border border-brand-600/20 bg-white p-3">
+          <p className="text-sm text-slate-700">
+            O link para o estudante definir a senha será enviado para{" "}
+            <strong className="break-all">{student.email}</strong>. Confira se o
+            e-mail está certo antes de continuar.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              fullWidth={false}
+              loading={loading}
+              onClick={() => void handleCreate()}
+              size="sm"
+              variant="primary"
+            >
+              Criar e enviar o link
+            </Button>
+            <Button
+              disabled={loading}
+              fullWidth={false}
+              onClick={() => setConfirming(false)}
+              size="sm"
+              variant="secondary"
+            >
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p
+          className="rounded-md bg-danger-600/10 px-3 py-2 text-sm font-medium text-danger-600"
+          role="alert"
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function StudentDetailsModal({
+  canCreateAccess,
   institutionNamesById,
   lineNamesById,
   onClose,
+  onCreateAccess,
   open,
   student,
 }: {
+  canCreateAccess: boolean;
   institutionNamesById: Map<number, string>;
   lineNamesById: Map<number, string>;
   onClose: () => void;
+  onCreateAccess: (student: Estudante) => Promise<ContaEstudanteCriada>;
   open: boolean;
   student: Estudante | null;
 }) {
@@ -1270,6 +1436,14 @@ function StudentDetailsModal({
                     value={formatPhoneLabel(student.phone)}
                   />
                 </dl>
+              </DetailGroup>
+
+              <DetailGroup title="Acesso ao Portal do Estudante">
+                <StudentPortalAccess
+                  canCreate={canCreateAccess}
+                  onCreate={onCreateAccess}
+                  student={student}
+                />
               </DetailGroup>
             </div>
           </DetailsSection>

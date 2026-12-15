@@ -80,3 +80,38 @@ test("account choices require active student role and preserve an existing assoc
   assert.equal(getStudentAccountOptions([], 9)[0].value, "9");
   assert.equal(getStudentAccountOptions([], 9)[0].disabled, true);
 });
+
+test("portal access button only shows when the backend can create the account", () => {
+  const { getPortalAccessState } = loadPresentation();
+  const ativo = {
+    email: "aluno@exemplo.com",
+    situacao: "Ativo",
+    user_id: null,
+  };
+  assert.equal(getPortalAccessState(ativo, true), "pode-criar");
+  assert.equal(getPortalAccessState(ativo, false), "sem-permissao");
+  assert.equal(
+    getPortalAccessState({ ...ativo, user_id: 4 }, true),
+    "com-acesso",
+  );
+  assert.equal(
+    getPortalAccessState({ ...ativo, situacao: "Inativo" }, true),
+    "inativo",
+  );
+  assert.equal(
+    getPortalAccessState({ ...ativo, email: " " }, true),
+    "sem-email",
+  );
+});
+
+test("portal access message tells what to do when the invite was not sent", () => {
+  const { getPortalAccessCreatedMessage } = loadPresentation();
+  assert.match(
+    getPortalAccessCreatedMessage("aluno@exemplo.com", true),
+    /enviado para aluno@exemplo\.com/,
+  );
+  assert.match(
+    getPortalAccessCreatedMessage("aluno@exemplo.com", false),
+    /Esqueci minha senha/,
+  );
+});

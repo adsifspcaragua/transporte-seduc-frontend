@@ -1,5 +1,11 @@
 import type { InscricaoDocumento } from "@/types/inscricao";
 
+export type ContaEstudanteCriada = {
+  user_id: number;
+  estudante_id: number;
+  convite_enviado: boolean;
+};
+
 export type Estudante = {
   id: number;
   name: string;
