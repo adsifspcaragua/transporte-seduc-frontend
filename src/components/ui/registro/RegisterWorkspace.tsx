@@ -986,6 +986,7 @@ export function RegisterWorkspace() {
   );
   const [documents, setDocuments] = useState<Record<string, DocumentState>>({});
   const [documentModalOpen, setDocumentModalOpen] = useState(false);
+  const documentModalRef = useRef<HTMLDivElement | null>(null);
   const [documentDraftKey, setDocumentDraftKey] = useState("");
   const [documentDraftFile, setDocumentDraftFile] = useState<File | null>(null);
   const [documentDraftError, setDocumentDraftError] = useState("");
@@ -1934,6 +1935,50 @@ export function RegisterWorkspace() {
     setIsDraggingFile(false);
   }
 
+  // Mesmo comportamento do Modal compartilhado: o foco entra na janela, o Tab
+  // fica dentro dela, Esc fecha e o foco volta para quem abriu.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: closeDocumentModal so mexe em estado
+  useEffect(() => {
+    if (!documentModalOpen) return;
+    const dialog = documentModalRef.current;
+    const previous = document.activeElement;
+    dialog?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        closeDocumentModal();
+        return;
+      }
+      if (event.key !== "Tab" || !dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (
+        !first ||
+        !last ||
+        active === dialog ||
+        !dialog.contains(active) ||
+        (event.shiftKey ? active === first : active === last)
+      ) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus();
+      }
+    };
+  }, [documentModalOpen]);
+
   function setDraftFile(file?: File) {
     if (!file) return false;
 
@@ -2354,6 +2399,8 @@ export function RegisterWorkspace() {
           )}
 
           <div className="grid gap-4 md:grid-cols-12">
+            {/* Turno e Semestre precisam de largura: o campo quebra o texto e
+                em coluna estreita "Noturno" virava "Not urn o". */}
             <Select
               variant="white"
               label="Instituição"
@@ -2370,7 +2417,7 @@ export function RegisterWorkspace() {
               }
               disabled={Boolean(instituicoesError)}
               className={fieldClassName()}
-              containerClassName="md:col-span-6"
+              containerClassName="md:col-span-8"
             />
 
             <Select
@@ -2385,22 +2432,6 @@ export function RegisterWorkspace() {
                 { value: "1", label: "Matutino" },
                 { value: "2", label: "Noturno" },
               ]}
-              className={fieldClassName()}
-              containerClassName="md:col-span-2"
-            />
-
-            <Select
-              variant="white"
-              label="Cidade de destino"
-              required
-              {...registrationFieldProps("city_destination")}
-              value={form.city_destination}
-              onChange={(event) =>
-                setField("city_destination", event.target.value)
-              }
-              error={shouldShowError("city_destination", 2)}
-              options={CITY_DESTINATION_OPTIONS}
-              placeholder="Selecione"
               className={fieldClassName()}
               containerClassName="md:col-span-4"
             />
@@ -2417,7 +2448,7 @@ export function RegisterWorkspace() {
               placeholder={cursosError ? "Cursos indisponíveis" : "Selecione"}
               disabled={Boolean(cursosError)}
               className={fieldClassName()}
-              containerClassName="md:col-span-6"
+              containerClassName="md:col-span-8"
             />
 
             <Select
@@ -2433,7 +2464,23 @@ export function RegisterWorkspace() {
                 label: `${index + 1}º semestre`,
               }))}
               className={fieldClassName()}
-              containerClassName="md:col-span-3"
+              containerClassName="md:col-span-4"
+            />
+
+            <Select
+              variant="white"
+              label="Cidade de destino"
+              required
+              {...registrationFieldProps("city_destination")}
+              value={form.city_destination}
+              onChange={(event) =>
+                setField("city_destination", event.target.value)
+              }
+              error={shouldShowError("city_destination", 2)}
+              options={CITY_DESTINATION_OPTIONS}
+              placeholder="Selecione"
+              className={fieldClassName()}
+              containerClassName="md:col-span-6"
             />
 
             <DateInput
@@ -2450,7 +2497,7 @@ export function RegisterWorkspace() {
               }
               error={shouldShowError("expected_completion", 2)}
               className={fieldClassName()}
-              containerClassName="md:col-span-3"
+              containerClassName="md:col-span-6"
               autoComplete="off"
             />
           </div>
@@ -3052,19 +3099,31 @@ export function RegisterWorkspace() {
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/55 p-4">
           <button
             type="button"
+            aria-hidden="true"
             aria-label="Fechar modal"
+            tabIndex={-1}
             onClick={closeDocumentModal}
             className="absolute inset-0 cursor-default"
           />
 
-          <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-lg bg-white shadow-2xl shadow-slate-950/30">
+          <div
+            aria-labelledby="documento-modal-titulo"
+            aria-modal="true"
+            className="relative z-10 w-full max-w-5xl overflow-hidden rounded-lg bg-white shadow-2xl shadow-slate-950/30 outline-none"
+            ref={documentModalRef}
+            role="dialog"
+            tabIndex={-1}
+          >
             <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
               <div className="flex items-center gap-4">
                 <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-100/55 text-brand-600">
                   <FileText className="size-7" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-brand-700">
+                  <h2
+                    className="text-lg font-bold text-brand-700"
+                    id="documento-modal-titulo"
+                  >
                     Inserir documento
                   </h2>
                   <p className="mt-1 text-sm text-content-muted">
