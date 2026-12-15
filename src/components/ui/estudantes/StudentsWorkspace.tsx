@@ -1195,7 +1195,7 @@ function StudentPortalAccess({
 
   const messages: Record<typeof state, string> = {
     "com-acesso":
-      "O estudante já tem acesso. Ele entra no Portal do Estudante com o CPF e a senha que definiu.",
+      'O estudante já tem a conta do portal e entra com o CPF e a senha. Se ainda não definiu a senha ou a esqueceu, ele usa "Esqueci minha senha" na entrada do Portal do Estudante.',
     inativo: "Só estudantes com o benefício ativo recebem acesso ao portal.",
     "sem-email":
       "Cadastre o e-mail do estudante para criar o acesso: o link para definir a senha vai para esse e-mail.",
