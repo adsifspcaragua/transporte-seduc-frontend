@@ -42,6 +42,11 @@ import Register, {
   type RegisterStepStatus,
   registerSteps,
 } from "@/components/ui/layout/RegisterLayout";
+import {
+  formatRecadastroDate,
+  getRecadastroStatusLabel,
+} from "@/components/ui/recadastro/recadastroPresentation";
+import { CronogramaPrazoExtraCard } from "@/components/ui/registro/CronogramaPrazoExtraCard";
 import { cepService } from "@/services/api/modules/cep";
 import { inscricaoService } from "@/services/api/modules/inscricao";
 import { recadastroService } from "@/services/api/modules/recadastro";
@@ -205,12 +210,14 @@ const REREGISTRATION_DOCUMENTS = [
     type: "documento",
     required: true,
   },
+  // Opcional: quem ainda nao tem o cronograma termina o recadastro sem ele e
+  // manda depois, ate o prazo extra do periodo.
   {
     key: "cronograma_aulas",
     label: "Cronograma de aulas",
     description: "Cronograma ou grade semanal atualizada.",
     type: "documento",
-    required: true,
+    required: false,
   },
   {
     key: "comprovante_residencia",
@@ -1819,12 +1826,17 @@ export function RegisterWorkspace() {
           buildRecadastroPayload(form),
         );
         await submitDocuments(0);
+        const cronograma = documents.cronograma_aulas;
+        const possuiCronograma = Boolean(
+          cronograma?.id || cronograma?.fileName || cronograma?.file,
+        );
         const response = await recadastroService.finalizar(
           recadastro.solicitacao_id,
           recadastro.token,
           {
             possui_matricula: true,
-            possui_cronograma: true,
+            possui_cronograma: possuiCronograma,
+            prazo_cronograma: !possuiCronograma,
             aceite_veracidade: form.accepted_terms,
             aceite_ciencia: form.accepted_terms_2,
           },
@@ -2699,6 +2711,18 @@ export function RegisterWorkspace() {
                     <p className="mt-1 text-sm text-slate-500">
                       {currentDocument?.fileName ?? document.description}
                     </p>
+                    {studentFlow === "recadastro" &&
+                      document.key === "cronograma_aulas" &&
+                      !isUploaded && (
+                        <p className="mt-1 text-sm font-semibold text-amber-700">
+                          Ainda não tem? Pode enviar o recadastro sem ele e
+                          mandar o cronograma depois
+                          {recadastro?.periodo.prazo_cronograma_ate
+                            ? `, até ${formatRecadastroDate(recadastro.periodo.prazo_cronograma_ate)}`
+                            : ""}
+                          .
+                        </p>
+                      )}
                     {currentDocument?.error && (
                       <p className="mt-2 text-sm font-semibold text-danger-600">
                         {currentDocument.error}
@@ -2899,7 +2923,7 @@ export function RegisterWorkspace() {
               {isSuccess
                 ? studentFlow === "recadastro"
                   ? recadastro && !recadastro.pode_enviar
-                    ? `Recadastro: ${recadastro.status}`
+                    ? `Recadastro: ${getRecadastroStatusLabel(recadastro.status)}`
                     : "Recadastro enviado para análise"
                   : "Cadastro enviado para análise"
                 : "Enviando cadastro"}
@@ -2912,6 +2936,13 @@ export function RegisterWorkspace() {
                   : "Recebemos sua inscrição. Agora ela seguirá para análise da equipe responsável, e o retorno será feito pelos canais informados no cadastro."
                 : "Estamos registrando suas informações e anexando os documentos enviados. Mantenha esta tela aberta até a conclusão."}
             </p>
+
+            {isSuccess && studentFlow === "recadastro" && recadastro && (
+              <CronogramaPrazoExtraCard
+                situacao={recadastro}
+                onEnviado={setRecadastro}
+              />
+            )}
 
             <div className="mt-8">
               <div className="mb-3 flex items-center justify-between text-sm font-bold text-brand-700">

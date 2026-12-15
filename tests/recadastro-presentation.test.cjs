@@ -57,3 +57,33 @@ test("closing a period warns that pending corrections stop too", () => {
   assert.match(confirmacao.details[0], /não conseguem mais corrigir/);
   assert.match(confirmacao.details[1], /continuam disponíveis para análise/);
 });
+
+test("the cronograma deadline adds the extra days to the end of the period", () => {
+  const { addDaysToDate, getCronogramaPrazoLabel } = loadPresentation();
+
+  assert.equal(addDaysToDate("2027-02-28", 15), "2027-03-15");
+  assert.equal(addDaysToDate("2027-12-25", 10), "2028-01-04");
+  assert.equal(addDaysToDate("", 3), null);
+
+  assert.equal(
+    getCronogramaPrazoLabel({
+      data_fim: "2027-02-28",
+      prazo_cronograma_dias: 15,
+    }),
+    "Cronograma de aulas: até 15/03/2027 (+15 dias)",
+  );
+  assert.equal(
+    getCronogramaPrazoLabel({
+      data_fim: "2027-02-28",
+      prazo_cronograma_dias: 1,
+    }),
+    "Cronograma de aulas: até 01/03/2027 (+1 dia)",
+  );
+  assert.equal(
+    getCronogramaPrazoLabel({
+      data_fim: "2027-02-28",
+      prazo_cronograma_dias: 0,
+    }),
+    "Cronograma de aulas: até o fim do recadastro",
+  );
+});

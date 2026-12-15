@@ -17,6 +17,7 @@ import type { PeriodoRecadastro } from "@/types/recadastro";
 import { cn } from "@/utils/cn";
 import {
   formatRecadastroDate,
+  getCronogramaPrazoLabel,
   getRecadastroBadgeClass,
   type PeriodoSortOrder,
   sortPeriodos,
@@ -156,6 +157,9 @@ export function RecadastroPeriodosSection({
                       <p className="mt-1 text-xs text-content-muted">
                         {formatRecadastroDate(periodo.data_inicio)} a{" "}
                         {formatRecadastroDate(periodo.data_fim)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-content-muted">
+                        {getCronogramaPrazoLabel(periodo)}
                       </p>
                     </div>
                   </div>

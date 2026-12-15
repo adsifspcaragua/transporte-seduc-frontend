@@ -8,6 +8,10 @@ import {
   Textarea,
 } from "@/components/form/inputs";
 import { Modal } from "@/components/modal";
+import {
+  addDaysToDate,
+  formatRecadastroDate,
+} from "@/components/ui/recadastro/recadastroPresentation";
 import type {
   PeriodoRecadastro,
   PeriodoRecadastroPayload,
@@ -29,6 +33,9 @@ export function RecadastroPeriodoModal({
   const [inicio, setInicio] = useState(periodo?.data_inicio ?? "");
   const [fim, setFim] = useState(periodo?.data_fim ?? "");
   const [observacoes, setObservacoes] = useState(periodo?.observacoes ?? "");
+  const [prazoCronograma, setPrazoCronograma] = useState(
+    String(periodo?.prazo_cronograma_dias ?? 0),
+  );
   const [inicioInvalido, setInicioInvalido] = useState(false);
   const [fimInvalido, setFimInvalido] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -46,10 +53,22 @@ export function RecadastroPeriodoModal({
       : inicio && fim < inicio
         ? "A data final deve ser igual ou posterior à inicial."
         : undefined;
+  const prazoCronogramaNumero = Number(prazoCronograma || 0);
+  const prazoCronogramaInvalido =
+    !Number.isInteger(prazoCronogramaNumero) ||
+    prazoCronogramaNumero < 0 ||
+    prazoCronogramaNumero > 120;
+  const prazoCronogramaAte =
+    fim && !erroFim && !prazoCronogramaInvalido
+      ? addDaysToDate(fim, prazoCronogramaNumero)
+      : null;
+  const prazoCronogramaHint = !prazoCronogramaAte
+    ? "Dias depois do fim do recadastro para quem ainda não tem o cronograma de aulas."
+    : prazoCronogramaNumero === 0
+      ? "Sem prazo extra: o cronograma vai até o fim do recadastro."
+      : `Só quem não enviou o cronograma no recadastro poderá enviá-lo até ${formatRecadastroDate(prazoCronogramaAte)}.`;
 
   async function save() {
-    if (saving) return;
-
     if (saving) return;
 
     setSubmitted(true);
@@ -58,6 +77,7 @@ export function RecadastroPeriodoModal({
       anoInvalido ||
       erroInicio ||
       erroFim ||
+      prazoCronogramaInvalido ||
       (semestre !== "1" && semestre !== "2")
     )
       return;
@@ -70,6 +90,7 @@ export function RecadastroPeriodoModal({
           semestre: semestre === "1" ? 1 : 2,
           data_inicio: inicio,
           data_fim: fim,
+          prazo_cronograma_dias: prazoCronogramaNumero,
           observacoes: observacoes || null,
         }),
       );
@@ -174,6 +195,24 @@ export function RecadastroPeriodoModal({
             />
           </div>
         </div>
+        <NumberInput
+          compact
+          containerClassName="w-full max-w-[26rem]"
+          disabled={saving}
+          error={
+            submitted && prazoCronogramaInvalido
+              ? "Informe de 0 a 120 dias."
+              : undefined
+          }
+          hint={prazoCronogramaHint}
+          integer
+          label="Prazo extra do cronograma de aulas (dias)"
+          max={120}
+          min={0}
+          name="prazo_cronograma_dias"
+          onChange={(event) => setPrazoCronograma(event.target.value)}
+          value={prazoCronograma}
+        />
         <Textarea
           className="min-h-20"
           disabled={saving}

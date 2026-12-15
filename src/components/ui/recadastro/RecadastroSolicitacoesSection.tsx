@@ -12,6 +12,7 @@ import type {
   SolicitacaoRecadastro,
 } from "@/types/recadastro";
 import {
+  formatRecadastroDate,
   formatRecadastroDateTime,
   getRecadastroBadgeClass,
   getRecadastroStatusLabel,
@@ -169,6 +170,13 @@ export function RecadastroSolicitacoesSection({
                 )}
                 {getRecadastroStatusLabel(solicitacao.status)}
               </span>
+              {solicitacao.aguarda_cronograma && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
+                  Cronograma pendente
+                  {solicitacao.periodo.prazo_cronograma_ate &&
+                    ` · até ${formatRecadastroDate(solicitacao.periodo.prazo_cronograma_ate)}`}
+                </span>
+              )}
               <div className="text-xs text-content-muted">
                 <span className="block">Enviado em</span>
                 <span className="font-semibold text-content-secondary">
