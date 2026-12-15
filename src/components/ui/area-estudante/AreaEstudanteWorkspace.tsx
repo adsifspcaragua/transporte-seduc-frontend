@@ -1,13 +1,19 @@
 "use client";
 
 import axios from "axios";
-import { ArrowRight, LogIn } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/buttons";
 import { CpfInput, Input } from "@/components/form/inputs";
+import {
+  authDescriptionClassName,
+  authInputClassName,
+  authInputLabelClassName,
+  authInputPlaceholderClassName,
+  authPrimaryButtonPresentation,
+} from "@/components/ui/auth/authPresentation";
 import { recadastroService } from "@/services/api/modules/recadastro";
 import type { AcessoEstudanteResponse } from "@/types/recadastro";
 import { cleanCpf, isValidCpf } from "@/utils/cpf";
@@ -43,7 +49,11 @@ function mensagemDeErro(
   return padrao;
 }
 
-export function AreaEstudanteWorkspace() {
+export function AreaEstudanteWorkspace({
+  recadastro = false,
+}: {
+  recadastro?: boolean;
+}) {
   const router = useRouter();
   const [cpf, setCpf] = useState("");
   const [codigo, setCodigo] = useState("");
@@ -205,7 +215,11 @@ export function AreaEstudanteWorkspace() {
           <div className="mx-auto flex w-full max-w-112.5 flex-col gap-6">
             <div className="flex flex-col gap-3">
               <h1 className="text-center text-2xl font-bold text-brand-600">
-                {pendente ? "Confirme seu acesso" : "Área do estudante"}
+                {pendente
+                  ? "Confirme seu acesso"
+                  : recadastro
+                    ? "Recadastramento no transporte universitário"
+                    : "Inscrição no transporte universitário"}
               </h1>
               {pendente ? (
                 <p className="text-base leading-relaxed text-content-secondary sm:text-lg">
@@ -216,15 +230,26 @@ export function AreaEstudanteWorkspace() {
                   . Ele vale por {pendente.validadeMinutos} minutos.
                 </p>
               ) : (
-                <p className="text-base leading-relaxed text-content-secondary sm:text-lg">
-                  Já possui uma conta? Entre no portal com seu CPF e senha. Para
-                  iniciar sua inscrição, informe o CPF abaixo.
+                <p
+                  className={
+                    recadastro
+                      ? "text-base leading-relaxed text-content-secondary sm:text-lg"
+                      : authDescriptionClassName
+                  }
+                >
+                  {recadastro
+                    ? "Informe seu CPF para consultar a situação e continuar o procedimento disponível."
+                    : "Informe seu CPF para iniciar sua inscrição ou acompanhar a situação de uma inscrição existente."}
                 </p>
               )}
             </div>
 
             {pendente ? (
-              <form className="flex flex-col gap-5" onSubmit={handleVerify}>
+              <form
+                className="flex flex-col gap-5"
+                noValidate={!recadastro}
+                onSubmit={handleVerify}
+              >
                 <Input
                   autoComplete="one-time-code"
                   autoFocus
@@ -240,6 +265,7 @@ export function AreaEstudanteWorkspace() {
                     );
                     setError("");
                   }}
+                  required={!recadastro}
                   value={codigo}
                   variant="white"
                   className="rounded-full bg-surface-primary pl-7 tracking-[0.3em]"
@@ -282,7 +308,11 @@ export function AreaEstudanteWorkspace() {
                 </p>
               </form>
             ) : (
-              <form className="flex flex-col gap-5" onSubmit={handleContinue}>
+              <form
+                className="flex flex-col gap-5"
+                noValidate={!recadastro}
+                onSubmit={handleContinue}
+              >
                 <CpfInput
                   error={error}
                   label="CPF"
@@ -291,30 +321,29 @@ export function AreaEstudanteWorkspace() {
                     setCpf(event.target.value);
                     setError("");
                   }}
+                  required={!recadastro}
                   value={cpf}
                   variant="white"
-                  className="rounded-full bg-surface-primary pl-7"
-                  formatGuideClassName="pl-7"
-                  labelClassName="ml-3"
+                  className={
+                    recadastro
+                      ? "rounded-full bg-surface-primary pl-7"
+                      : `${authInputClassName} ${authInputPlaceholderClassName}`
+                  }
+                  formatGuideClassName={recadastro ? "pl-7" : undefined}
+                  labelClassName={authInputLabelClassName}
                 />
 
                 <Button
+                  {...(recadastro
+                    ? { className: authPrimaryButtonPresentation.className }
+                    : authPrimaryButtonPresentation)}
                   loading={loading}
-                  rightIcon={<ArrowRight className="size-5" />}
+                  leftIcon={!recadastro && <ArrowRight />}
+                  rightIcon={recadastro && <ArrowRight />}
                   type="submit"
-                  variant="light"
-                  className="rounded-full text-sm"
                 >
                   Continuar
                 </Button>
-
-                <Link
-                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-action-light-default bg-action-light-default px-4 text-sm font-semibold normal-case tracking-normal text-brand-600 shadow-sm transition-all duration-200 hover:border-action-light-hover hover:bg-action-light-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 active:scale-[0.99] active:border-action-light-pressing active:bg-action-light-pressing"
-                  href="/portal-estudante"
-                >
-                  <LogIn className="size-5" />
-                  <span>Entrar no Portal do Estudante</span>
-                </Link>
               </form>
             )}
           </div>

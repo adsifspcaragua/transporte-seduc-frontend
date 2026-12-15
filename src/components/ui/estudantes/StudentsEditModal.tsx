@@ -906,7 +906,6 @@ export function StudentsEditModal({
               value={form.name}
             />
             <DateInput
-              autoComplete="bday"
               calendarAlign="right"
               className="rounded-lg bg-white"
               containerClassName="md:col-span-3"
@@ -922,7 +921,7 @@ export function StudentsEditModal({
             />
             <Select
               className="bg-white"
-              containerClassName="md:col-span-3"
+              containerClassName="max-w-48 md:col-span-3"
               label="Resultado"
               onChange={(event) => setField("status", event.target.value)}
               options={STATUS_OPTIONS}
@@ -931,7 +930,7 @@ export function StudentsEditModal({
             />
             <Select
               className="bg-white"
-              containerClassName="md:col-span-3"
+              containerClassName="max-w-48 md:col-span-3"
               label="Situação do benefício"
               onChange={(event) => setField("situacao", event.target.value)}
               options={SITUACAO_OPTIONS}
@@ -941,7 +940,7 @@ export function StudentsEditModal({
             <CpfInput
               autoComplete="on"
               className="bg-white"
-              containerClassName="md:col-span-6"
+              containerClassName="max-w-48 md:col-span-4"
               error={fieldErrors.cpf}
               label="CPF"
               onChange={(event) => setField("cpf", event.target.value)}
@@ -951,7 +950,7 @@ export function StudentsEditModal({
             <Input
               autoComplete="on"
               className="bg-white"
-              containerClassName="md:col-span-6"
+              containerClassName="max-w-48 md:col-span-4"
               label="RG"
               onChange={(event) => setField("rg", event.target.value)}
               value={form.rg}
@@ -980,7 +979,7 @@ export function StudentsEditModal({
           <FormGroup title="Endereço">
             <CepInput
               className="bg-white"
-              containerClassName="md:col-span-3"
+              containerClassName="max-w-36 md:col-span-3"
               label="CEP"
               onChange={(event) => setField("cep", event.target.value)}
               value={form.cep}
@@ -1012,7 +1011,7 @@ export function StudentsEditModal({
             <Input
               autoComplete="address-line2"
               className="bg-white"
-              containerClassName="md:col-span-2"
+              containerClassName="max-w-28 md:col-span-2"
               label="Número"
               onChange={(event) => setField("number", event.target.value)}
               value={form.number}
@@ -1041,7 +1040,7 @@ export function StudentsEditModal({
             />
             <PhoneInput
               className="bg-white"
-              containerClassName="md:col-span-6"
+              containerClassName="max-w-56 md:col-span-6"
               label="Telefone"
               onChange={(event) => setField("phone", event.target.value)}
               value={form.phone}
@@ -1077,6 +1076,11 @@ export function StudentsEditModal({
                 setField("instituicao_id", event.target.value)
               }
               options={instituicaoOptions}
+              search={
+                instituicaoOptions.length > 12
+                  ? { label: "Pesquisar instituição" }
+                  : undefined
+              }
               placeholder={
                 instituicoesLoading
                   ? "Carregando..."
@@ -1095,6 +1099,11 @@ export function StudentsEditModal({
               label="Linha de transporte"
               onChange={(event) => setField("linha_id", event.target.value)}
               options={linhaOptions}
+              search={
+                linhaOptions.length > 12
+                  ? { label: "Pesquisar linha" }
+                  : undefined
+              }
               placeholder={
                 linhasLoading
                   ? "Carregando..."
@@ -1106,7 +1115,7 @@ export function StudentsEditModal({
             />
             <Select
               className="bg-white"
-              containerClassName="md:col-span-2"
+              containerClassName="max-w-40 md:col-span-2"
               error={fieldErrors.shift}
               label="Turno"
               onChange={(event) => setField("shift", event.target.value)}
@@ -1137,6 +1146,11 @@ export function StudentsEditModal({
               label="Curso"
               onChange={(event) => setField("course", event.target.value)}
               options={cursoOptions}
+              search={
+                cursoOptions.length > 12
+                  ? { label: "Pesquisar curso" }
+                  : undefined
+              }
               placeholder={
                 cursosLoading
                   ? "Carregando..."
@@ -1149,7 +1163,7 @@ export function StudentsEditModal({
             />
             <Select
               className="bg-white"
-              containerClassName="md:col-span-3"
+              containerClassName="max-w-44 md:col-span-3"
               error={fieldErrors.semester}
               label="Semestre"
               onChange={(event) => setField("semester", event.target.value)}
@@ -1163,7 +1177,7 @@ export function StudentsEditModal({
               className="rounded-lg bg-white"
               containerClassName="md:col-span-3"
               error={fieldErrors.expected_completion}
-              label="Previsão de conclusão"
+              label="Conclusão prevista"
               min={new Date().toISOString().slice(0, 10)}
               minYear={new Date().getFullYear()}
               maxYear={new Date().getFullYear() + 20}

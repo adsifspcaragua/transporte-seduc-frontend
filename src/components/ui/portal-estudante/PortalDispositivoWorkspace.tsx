@@ -4,6 +4,7 @@ import { CheckCircle2, Smartphone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/buttons";
 import { Input, Textarea } from "@/components/form/inputs";
+import { SectionHeader } from "@/components/ui/layout/PageHeader";
 import { useAuth } from "@/hooks/use-auth";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { env } from "@/services/api/env";
@@ -143,17 +144,20 @@ export function PortalDispositivoWorkspace() {
     request && (request.status === "Pendente" || request.status === "Aprovada");
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-brand-700">Meu dispositivo</h2>
-        <Button
-          fullWidth={false}
-          variant="secondary"
-          loading={result.isFetching}
-          onClick={() => void result.refresh()}
-        >
-          Atualizar situação
-        </Button>
-      </div>
+      <SectionHeader
+        title="Meu dispositivo"
+        description="Consulte a autorização do navegador usado para registrar presença."
+        actions={
+          <Button
+            fullWidth={false}
+            variant="secondary"
+            loading={result.isFetching}
+            onClick={() => void result.refresh()}
+          >
+            Atualizar situação
+          </Button>
+        }
+      />
       <PortalError error={result.error} onRetry={() => void result.refresh()} />
       {storageError && <PortalFeedback>{storageError}</PortalFeedback>}
       {error && <PortalFeedback>{error}</PortalFeedback>}

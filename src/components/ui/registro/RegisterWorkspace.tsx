@@ -36,8 +36,11 @@ import {
   Select,
 } from "@/components/form/inputs";
 import { STUDENT_ACCESS_STORAGE_KEY } from "@/components/ui/area-estudante/AreaEstudanteWorkspace";
+import { authEmailInputPresentation } from "@/components/ui/auth/authEmailInputPresentation";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import Register, {
   type RegisterStepStatus,
+  registerSteps,
 } from "@/components/ui/layout/RegisterLayout";
 import { cepService } from "@/services/api/modules/cep";
 import { inscricaoService } from "@/services/api/modules/inscricao";
@@ -302,7 +305,9 @@ function prefillRegistrationForm(source: Record<string, unknown>) {
     city_destination: text("city_destination"),
     used_transport: binary("used_transport"),
     days_of_week: Array.isArray(source.days_of_week)
-      ? source.days_of_week.filter((day): day is number => typeof day === "number")
+      ? source.days_of_week.filter(
+          (day): day is number => typeof day === "number",
+        )
       : [],
     has_scholarship: binary("has_scholarship"),
     scholarship_type: text("scholarship_type"),
@@ -611,9 +616,7 @@ function getSectionStatus(
   );
   const requiredDocumentKeys = documentDefinitions
     .filter((document) => document.required)
-    .map(
-    (document) => document.key,
-    );
+    .map((document) => document.key);
   const uploadedDocumentCount = requiredDocumentKeys.filter(
     (key) => documents[key]?.id || documents[key]?.fileName,
   ).length;
@@ -1087,7 +1090,11 @@ export function RegisterWorkspace() {
     }
 
     if (access?.fluxo === "lista_espera") {
-      const { inscricao, instituicao, documentos: savedDocuments } = access.data;
+      const {
+        inscricao,
+        instituicao,
+        documentos: savedDocuments,
+      } = access.data;
       setStudentFlow("lista_espera");
       setPendencia({
         motivo: inscricao.observation,
@@ -1501,9 +1508,9 @@ export function RegisterWorkspace() {
     return activeDocuments
       .filter((document) => document.required)
       .every((document) => {
-      const currentDocument = documents[document.key];
+        const currentDocument = documents[document.key];
 
-      return Boolean(currentDocument?.id || currentDocument?.fileName);
+        return Boolean(currentDocument?.id || currentDocument?.fileName);
       });
   }
 
@@ -1577,7 +1584,10 @@ export function RegisterWorkspace() {
         payload,
         inscricaoToken ?? undefined,
       );
-      return { id: response.id, token: inscricaoToken ?? response.token ?? null };
+      return {
+        id: response.id,
+        token: inscricaoToken ?? response.token ?? null,
+      };
     }
 
     const response = await inscricaoService.createInscricao(payload);
@@ -1797,7 +1807,9 @@ export function RegisterWorkspace() {
 
       if (studentFlow === "recadastro") {
         if (!recadastro?.token) {
-          throw new Error("A sessão do recadastro expirou. Informe o CPF novamente.");
+          throw new Error(
+            "A sessão do recadastro expirou. Informe o CPF novamente.",
+          );
         }
 
         await recadastroService.atualizarDados(
@@ -1885,9 +1897,9 @@ export function RegisterWorkspace() {
     router.push("/area-aluno");
   }
 
-  function handleBackToLogin() {
+  function handleBackToStudentArea() {
     window.sessionStorage.removeItem(REGISTRATION_DRAFT_STORAGE_KEY);
-    router.push("/login");
+    router.push("/area-estudante");
   }
 
   function toggleWeekday(day: number) {
@@ -2079,7 +2091,6 @@ export function RegisterWorkspace() {
               onChange={(event) => setField("birth_date", event.target.value)}
               error={shouldShowError("birth_date", 0)}
               className={fieldClassName()}
-              autoComplete="bday"
             />
           </div>
         </section>
@@ -2295,6 +2306,7 @@ export function RegisterWorkspace() {
 
           <div className="grid gap-4 md:grid-cols-2">
             <Input
+              {...authEmailInputPresentation}
               variant="white"
               label="E-mail"
               required
@@ -2303,7 +2315,6 @@ export function RegisterWorkspace() {
               value={form.email}
               onChange={(event) => setField("email", event.target.value)}
               error={shouldShowError("email", 1)}
-              className={fieldClassName()}
               autoComplete="email"
             />
 
@@ -2427,7 +2438,7 @@ export function RegisterWorkspace() {
 
             <DateInput
               variant="white"
-              label="Previsão de conclusão"
+              label="Conclusão prevista"
               required
               min={todayIso}
               minYear={new Date().getFullYear()}
@@ -2849,8 +2860,8 @@ export function RegisterWorkspace() {
             <p className="mt-3 text-base leading-7 text-content-muted">
               {isSuccess
                 ? studentFlow === "recadastro"
-                  ? recadastro?.observacoes ??
-                    "Seus dados foram confirmados e os documentos enviados. O recadastro seguirá para análise da equipe responsável."
+                  ? (recadastro?.observacoes ??
+                    "Seus dados foram confirmados e os documentos enviados. O recadastro seguirá para análise da equipe responsável.")
                   : "Recebemos sua inscrição. Agora ela seguirá para análise da equipe responsável, e o retorno será feito pelos canais informados no cadastro."
                 : "Estamos registrando suas informações e anexando os documentos enviados. Mantenha esta tela aberta até a conclusão."}
             </p>
@@ -2877,9 +2888,9 @@ export function RegisterWorkspace() {
                   variant="ghost"
                   size="md"
                   leftIcon={<ArrowLeft className="size-5" />}
-                  onClick={handleBackToLogin}
+                  onClick={handleBackToStudentArea}
                 >
-                  Voltar para login
+                  Voltar ao Portal do Estudante
                 </Button>
                 <Button
                   fullWidth={false}
@@ -2907,7 +2918,9 @@ export function RegisterWorkspace() {
       <Register
         step={null}
         stepStatuses={stepStatuses}
-        title={studentFlow === "recadastro" ? "Realize seu recadastro" : undefined}
+        title={
+          studentFlow === "recadastro" ? "Realize seu recadastro" : undefined
+        }
       >
         {renderSubmissionScreen()}
       </Register>
@@ -2918,26 +2931,18 @@ export function RegisterWorkspace() {
     <Register
       step={step}
       stepStatuses={stepStatuses}
-      title={studentFlow === "recadastro" ? "Realize seu recadastro" : undefined}
+      title={
+        studentFlow === "recadastro" ? "Realize seu recadastro" : undefined
+      }
     >
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col">
-        <div className="mb-6 rounded-lg bg-brand-600 p-5 text-white lg:hidden">
-          <p className="text-sm text-white/70">
+        <div className="mb-6">
+          <p className="mb-1 text-sm font-semibold text-content-muted lg:hidden">
             {studentFlow === "recadastro"
               ? "Realize seu recadastro"
               : "Realize seu cadastro"}
           </p>
-          <h1 className="mt-1 text-xl font-bold">
-            {
-              [
-                "Identidade Civil",
-                "Endereço e Contato",
-                "Dados Institucionais",
-                "Documentação",
-                "Revisão e Confirmação",
-              ][step]
-            }
-          </h1>
+          <PageHeader {...registerSteps[step]} />
         </div>
 
         {(pendencia?.motivo || pendencia?.campos.length) && (

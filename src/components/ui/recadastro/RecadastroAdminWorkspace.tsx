@@ -1,26 +1,31 @@
 "use client";
 
 import axios from "axios";
-import { Check, RefreshCw, X } from "lucide-react";
+import { Check, Plus, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/buttons";
 import { Select, Textarea } from "@/components/form/inputs";
+import { Skeleton } from "@/components/loading";
 import { Modal } from "@/components/modal";
-import { RecadastroPageSkeleton } from "@/components/ui/recadastro/RecadastroRouteSkeletons";
+import { ModuleLayout } from "@/components/ui/layout/ModuleLayout";
+import { RecadastroPeriodosSkeleton } from "@/components/ui/recadastro/RecadastroRouteSkeletons";
 import { useAuthz } from "@/hooks/use-authz";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { recadastroService } from "@/services/api/modules/recadastro";
-import { recadastroQuery } from "@/services/api/page-queries";
+import {
+  recadastroPeriodosQuery,
+  recadastroSolicitacoesQuery,
+} from "@/services/api/page-queries";
+import type { recadastramentoModules } from "@/services/navigation/module-navigation";
 import type {
   AusentesRecadastro,
   DocumentoRecadastroTipo,
   PeriodoRecadastro,
+  PeriodoRecadastroPayload,
   SolicitacaoRecadastro,
 } from "@/types/recadastro";
-import {
-  type PeriodoFormState,
-  RecadastroPeriodosSection,
-} from "./RecadastroPeriodosSection";
+import { RecadastroPeriodoModal } from "./RecadastroPeriodoModal";
+import { RecadastroPeriodosSection } from "./RecadastroPeriodosSection";
 import { RecadastroSolicitacoesSection } from "./RecadastroSolicitacoesSection";
 
 type ApiError = { message?: string; errors?: Record<string, string[]> };
@@ -37,14 +42,6 @@ function errorMessage(error: unknown) {
     "Não foi possível concluir a operação."
   );
 }
-
-const initialPeriodo: PeriodoFormState = {
-  ano: String(new Date().getFullYear()),
-  semestre: "1",
-  data_inicio: "",
-  data_fim: "",
-  observacoes: "",
-};
 
 // Espelha SolicitacaoReecadastro::CAMPOS_CORRIGIVEIS no backend: só os campos
 // que o estudante consegue editar no recadastro. Apontar um campo que ele não
@@ -96,22 +93,32 @@ function DocumentoRecadastroLink({
   );
 }
 
-export function RecadastroAdminWorkspace() {
+export function RecadastroAdminWorkspace({
+  section,
+}: {
+  section: keyof typeof recadastramentoModules;
+}) {
   const { can } = useAuthz();
-  const canViewPeriodos = can("periodos.view");
+  const canViewPeriodos = section === "periodos" && can("periodos.view");
   const canWritePeriodos = can("periodos.write");
-  const canViewSolicitacoes = can("solicitacoes.view");
+  const canViewSolicitacoes =
+    section === "solicitacoes" && can("solicitacoes.view");
   const canAnalyzeSolicitacoes = can("solicitacoes.analise");
   const [solicitacoesPage, setSolicitacoesPage] = useState(1);
+  const [solicitacoesPerPage, setSolicitacoesPerPage] = useState(10);
   const [solicitacoesSearch, setSolicitacoesSearch] = useState("");
   const [solicitacoesStatus, setSolicitacoesStatus] = useState("todos");
   const [solicitacoesPeriodoId, setSolicitacoesPeriodoId] = useState("");
+  const periodosResult = useCachedQuery(
+    recadastroPeriodosQuery,
+    can("periodos.view"),
+  );
   const result = useCachedQuery(
-    recadastroQuery,
-    canViewPeriodos,
+    recadastroSolicitacoesQuery,
     canViewSolicitacoes,
     {
       page: solicitacoesPage,
+      per_page: solicitacoesPerPage,
       ...(solicitacoesSearch.trim()
         ? { busca: solicitacoesSearch.trim() }
         : {}),
@@ -123,13 +130,15 @@ export function RecadastroAdminWorkspace() {
         : {}),
     },
   );
-  const periodos = result.data?.periodos ?? [];
-  const solicitacoes = result.data?.solicitacoes ?? [];
-  const loadData = result.refresh;
+  const periodos = periodosResult.data ?? [];
+  const solicitacoes = result.data?.data ?? [];
+  const listing = section === "periodos" ? periodosResult : result;
+  const loadData = () => listing.refresh();
   const loading = result.isLoading;
-  const [periodoForm, setPeriodoForm] = useState(initialPeriodo);
-  // null = o formulário está criando; com id = está editando aquele período.
-  const [periodoEmEdicao, setPeriodoEmEdicao] = useState<number | null>(null);
+  const [periodoModal, setPeriodoModal] = useState<{
+    periodo?: PeriodoRecadastro;
+  } | null>(null);
+  const [periodoSuccess, setPeriodoSuccess] = useState("");
   const [selected, setSelected] = useState<SolicitacaoRecadastro | null>(null);
   const [decision, setDecision] = useState<Decision>("Aprovado");
   const [reason, setReason] = useState("");
@@ -142,77 +151,35 @@ export function RecadastroAdminWorkspace() {
   const [confirmandoInativacao, setConfirmandoInativacao] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionFeedback, setFeedback] = useState("");
-  const feedback = result.error ? errorMessage(result.error) : actionFeedback;
-  const showPageSkeleton = result.isLoading;
+  const feedback =
+    result.error || periodosResult.error
+      ? errorMessage(result.error || periodosResult.error)
+      : actionFeedback;
 
-  async function createPeriodo() {
-    try {
-      setActionLoading(true);
-      setFeedback("");
-      await recadastroService.createPeriodo({
-        ano: Number(periodoForm.ano),
-        semestre: Number(periodoForm.semestre) as 1 | 2,
-        data_inicio: periodoForm.data_inicio,
-        data_fim: periodoForm.data_fim,
-        observacoes: periodoForm.observacoes || null,
-      });
-      setPeriodoForm(initialPeriodo);
-      await loadData();
-    } catch (error) {
-      setFeedback(errorMessage(error));
-    } finally {
-      setActionLoading(false);
-    }
-  }
-
-  function editarPeriodo(periodo: PeriodoRecadastro) {
-    setPeriodoEmEdicao(periodo.id);
-    setPeriodoForm({
-      ano: String(periodo.ano),
-      semestre: String(periodo.semestre),
-      data_inicio: periodo.data_inicio,
-      data_fim: periodo.data_fim,
-      observacoes: periodo.observacoes ?? "",
-    });
+  function abrirPeriodoModal(periodo?: PeriodoRecadastro) {
+    setPeriodoModal({ periodo });
+    setPeriodoSuccess("");
     setFeedback("");
   }
 
-  function cancelarEdicao() {
-    setPeriodoEmEdicao(null);
-    setPeriodoForm(initialPeriodo);
-    setFeedback("");
-  }
-
-  function updatePeriodoForm(field: keyof PeriodoFormState, value: string) {
-    setPeriodoForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
-
-  async function salvarPeriodo() {
-    if (periodoEmEdicao === null) {
-      await createPeriodo();
-      return;
-    }
-
+  async function salvarPeriodo(payload: PeriodoRecadastroPayload) {
+    const periodo = periodoModal?.periodo;
     try {
-      setActionLoading(true);
-      setFeedback("");
-      await recadastroService.updatePeriodo(periodoEmEdicao, {
-        ano: Number(periodoForm.ano),
-        semestre: Number(periodoForm.semestre) as 1 | 2,
-        data_inicio: periodoForm.data_inicio,
-        data_fim: periodoForm.data_fim,
-        observacoes: periodoForm.observacoes || null,
-      });
-      cancelarEdicao();
-      await loadData();
+      if (periodo) {
+        await recadastroService.updatePeriodo(periodo.id, payload);
+      } else {
+        await recadastroService.createPeriodo(payload);
+      }
     } catch (error) {
-      setFeedback(errorMessage(error));
-    } finally {
-      setActionLoading(false);
+      return errorMessage(error);
     }
+    setPeriodoModal(null);
+    setPeriodoSuccess(
+      periodo
+        ? "Período atualizado com sucesso."
+        : "Período criado com sucesso.",
+    );
+    void loadData();
   }
 
   async function verAusentes(periodo: PeriodoRecadastro) {
@@ -305,25 +272,40 @@ export function RecadastroAdminWorkspace() {
     }
   }
 
-  if (showPageSkeleton) {
-    return <RecadastroPageSkeleton />;
-  }
-
   return (
-    <div className="min-w-0">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-brand-600">Recadastramento</h1>
-        <Button
-          className="h-10 px-4 text-sm"
-          fullWidth={false}
-          leftIcon={<RefreshCw />}
-          loading={loading}
-          onClick={() => void loadData()}
-          variant="primary"
-        >
-          Atualizar
-        </Button>
-      </header>
+    <ModuleLayout
+      group="recadastramento"
+      actions={
+        <>
+          <Button
+            fullWidth={false}
+            leftIcon={<RefreshCw />}
+            loading={listing.isFetching}
+            onClick={() => void loadData()}
+            size="sm"
+            variant="secondary"
+          >
+            Atualizar
+          </Button>
+          {canViewPeriodos && canWritePeriodos && (
+            <Button
+              fullWidth={false}
+              leftIcon={<Plus />}
+              onClick={() => abrirPeriodoModal()}
+              size="sm"
+              variant="primary"
+            >
+              Novo período
+            </Button>
+          )}
+        </>
+      }
+    >
+      {periodoSuccess && (
+        <output className="block rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {periodoSuccess}
+        </output>
+      )}
 
       {feedback && (
         <p className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -333,19 +315,18 @@ export function RecadastroAdminWorkspace() {
 
       <div className="space-y-6">
         {canViewPeriodos && (
-          <RecadastroPeriodosSection
-            actionLoading={actionLoading}
-            canWrite={canWritePeriodos}
-            editingId={periodoEmEdicao}
-            form={periodoForm}
-            onCancelEdit={cancelarEdicao}
-            onEdit={editarPeriodo}
-            onFormChange={updatePeriodoForm}
-            onSave={() => void salvarPeriodo()}
-            onShowMissing={(periodo) => void verAusentes(periodo)}
-            onToggle={(periodo) => void togglePeriodo(periodo)}
-            periodos={periodos}
-          />
+          <Skeleton
+            loading={periodosResult.isLoading}
+            fallback={<RecadastroPeriodosSkeleton />}
+          >
+            <RecadastroPeriodosSection
+              canWrite={canWritePeriodos}
+              onEdit={abrirPeriodoModal}
+              onShowMissing={(periodo) => void verAusentes(periodo)}
+              onToggle={(periodo) => void togglePeriodo(periodo)}
+              periodos={periodos}
+            />
+          </Skeleton>
         )}
 
         {canViewPeriodos && ausentes && (
@@ -471,13 +452,18 @@ export function RecadastroAdminWorkspace() {
           <RecadastroSolicitacoesSection
             canAnalyze={canAnalyzeSolicitacoes}
             loading={loading}
-            meta={result.data?.solicitacoesMeta ?? null}
+            fetching={result.isFetching}
+            meta={result.data?.meta ?? null}
             page={solicitacoesPage}
             periodos={periodos}
             periodoId={solicitacoesPeriodoId}
             search={solicitacoesSearch}
             status={solicitacoesStatus}
             onPageChange={setSolicitacoesPage}
+            onPerPageChange={(value) => {
+              setSolicitacoesPerPage(value);
+              setSolicitacoesPage(1);
+            }}
             onPeriodoChange={(id) => {
               setSolicitacoesPeriodoId(id);
               setSolicitacoesPage(1);
@@ -496,6 +482,14 @@ export function RecadastroAdminWorkspace() {
         )}
       </div>
 
+      {canViewPeriodos && canWritePeriodos && periodoModal && (
+        <RecadastroPeriodoModal
+          onClose={() => setPeriodoModal(null)}
+          onSave={salvarPeriodo}
+          periodo={periodoModal.periodo}
+        />
+      )}
+
       <Modal
         cancelLabel="Cancelar"
         onClose={() => setSelected(null)}
@@ -507,6 +501,7 @@ export function RecadastroAdminWorkspace() {
       >
         <div className="space-y-4">
           <Select
+            containerClassName="max-w-56"
             label="Decisão"
             onChange={(event) => setDecision(event.target.value as Decision)}
             options={[
@@ -622,6 +617,6 @@ export function RecadastroAdminWorkspace() {
           </div>
         </div>
       </Modal>
-    </div>
+    </ModuleLayout>
   );
 }

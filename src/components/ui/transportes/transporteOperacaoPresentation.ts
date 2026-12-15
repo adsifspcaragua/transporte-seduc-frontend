@@ -183,6 +183,7 @@ export function summarizeLinha(
   } as const;
   const unavailable = Object.entries(names).flatMap(([key, label]) => {
     const state = snapshot[key as keyof typeof names];
+    if (state.isLoading) return [];
     return state.error || !state.data
       ? [`${label}: ${state.error ?? "Consulta não concluída."}`]
       : [];

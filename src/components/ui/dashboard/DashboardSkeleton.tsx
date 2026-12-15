@@ -1,18 +1,26 @@
 import { Skeleton } from "@/components/loading";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
+
+export const dashboardHeader = {
+  title: "Dashboard",
+  description:
+    "Acompanhe os indicadores e as prioridades do transporte universitário.",
+};
 
 export function DashboardSkeleton() {
   return (
-    <main
+    <section
       aria-busy="true"
       aria-label="Carregando dashboard"
       aria-live="polite"
-      className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6"
+      className="min-w-0 space-y-6"
     >
+      <PageHeader {...dashboardHeader} />
       <div aria-hidden="true" className="space-y-6">
         <div className="rounded-xl border border-brand-600/10 bg-white p-6 shadow-sm">
           <div className="flex items-start gap-4">
             <Skeleton className="size-15 shrink-0 rounded-xl" />
-            <div>
+            <div className="min-w-0 flex-1">
               <Skeleton className="h-5 w-60 max-w-full rounded-full" />
               <Skeleton className="mt-2 h-12 w-16 rounded-lg" />
               <Skeleton className="mt-3 h-5 w-96 max-w-full rounded-full" />
@@ -91,6 +99,6 @@ export function DashboardSkeleton() {
           </div>
         </div>
       </div>
-    </main>
+    </section>
   );
 }

@@ -12,6 +12,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { PerfilAvatar } from "@/components/ui/perfil/PerfilAvatar";
 import { useAuth } from "@/hooks/use-auth";
 import { useAuthz } from "@/hooks/use-authz";
 import { cn } from "@/utils/cn";
@@ -84,19 +85,21 @@ export function AppHeader({
       </button>
 
       <div className="flex min-w-0 shrink-0 items-center gap-4">
-        <div className="relative h-12" ref={userMenuRef}>
+        <div className="relative h-10" ref={userMenuRef}>
           <button
             aria-expanded={isUserMenuOpen}
             aria-haspopup="menu"
             aria-label="Abrir menu do usuário"
-            className="col-start-1 row-start-1 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-brand-600 transition-colors hover:bg-brand-100/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:justify-start"
+            className="col-start-1 row-start-1 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-brand-600 transition-colors hover:bg-brand-100/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:justify-start"
             onClick={() => setIsUserMenuOpen((current) => !current)}
             ref={userMenuButtonRef}
             type="button"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/80 ring-1 ring-brand-600/15">
-              <UserCircle className="size-6" />
-            </span>
+            <PerfilAvatar
+              version={user?.avatar_version}
+              fallback={<UserCircle className="size-6" />}
+              className="size-9 bg-white/80 ring-1 ring-brand-600/15"
+            />
             <span className="hidden min-w-0 flex-col justify-center text-left leading-none sm:flex">
               <span className="block max-w-40 truncate text-sm font-bold leading-5">
                 {user?.name ?? "Gestor UNIBUS"}
@@ -135,17 +138,18 @@ export function AppHeader({
               />
               Meu perfil
             </Link>
-            <button
+            <Link
+              href="/perfil?secao=seguranca"
               className="flex w-full cursor-pointer items-center gap-3 whitespace-nowrap px-4 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-brand-100/40"
+              onClick={() => setIsUserMenuOpen(false)}
               role="menuitem"
-              type="button"
             >
               <Settings
                 aria-hidden="true"
                 className="size-4 shrink-0 text-brand-600"
               />
               Configurações
-            </button>
+            </Link>
             {can("users.view") && (
               <Link
                 className="flex w-full items-center gap-3 whitespace-nowrap px-4 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-brand-100/40"

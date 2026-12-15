@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/buttons";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import { Modal } from "@/components/modal";
 import { UserFormModal } from "@/components/ui/users/UserFormModal";
 import { UsersPageSkeleton } from "@/components/ui/users/UsersSkeleton";
@@ -175,21 +176,24 @@ export function UsersWorkspace() {
   }
 
   return (
-    <section>
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-brand-600">Usuários</h1>
-        {canWrite && (
-          <Button
-            className="h-10 px-4 text-sm"
-            fullWidth={false}
-            leftIcon={<Plus aria-hidden="true" />}
-            onClick={() => openForm(null)}
-            variant="primary"
-          >
-            Novo usuário
-          </Button>
-        )}
-      </header>
+    <section className="space-y-5">
+      <PageHeader
+        title="Usuários"
+        description="Gerencie contas administrativas e os cargos atribuídos a cada usuário."
+        actions={
+          canWrite && (
+            <Button
+              className="h-10 px-4 text-sm"
+              fullWidth={false}
+              leftIcon={<Plus aria-hidden="true" />}
+              onClick={() => openForm(null)}
+              variant="primary"
+            >
+              Novo usuário
+            </Button>
+          )
+        }
+      />
 
       {successMessage && (
         <output className="block rounded-lg border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">

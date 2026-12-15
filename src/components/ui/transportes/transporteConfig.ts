@@ -78,7 +78,7 @@ const active: TransporteField = {
 const windowFields: TransporteField[] = [
   {
     key: "janela_antes_min",
-    label: "Janela antes (minutos)",
+    label: "Antes (min)",
     type: "number",
     min: 0,
     max: 180,
@@ -86,7 +86,7 @@ const windowFields: TransporteField[] = [
   },
   {
     key: "janela_depois_min",
-    label: "Janela depois (minutos)",
+    label: "Depois (min)",
     type: "number",
     min: 0,
     max: 180,
@@ -94,8 +94,8 @@ const windowFields: TransporteField[] = [
   },
 ];
 const period = [date("de", "De"), date("ate", "Até")];
-const lineFilter = id("linha_id", "ID da linha", false);
-const studentFilter = id("estudante_id", "ID do estudante", false);
+const lineFilter = id("linha_id", "Linha", false);
+const studentFilter = id("estudante_id", "Estudante", false);
 const columns = (...pairs: [string, string][]) =>
   pairs.map(([key, label]) => ({ key, label }));
 
@@ -132,15 +132,15 @@ export const transporteConfigs: TransporteConfig[] = [
     create: true,
     edit: true,
     fields: [
-      { ...id("veiculo_id", "ID do veículo"), createOnly: true },
-      { ...id("linha_id", "ID da linha"), createOnly: true },
+      { ...id("veiculo_id", "Veículo"), createOnly: true },
+      { ...id("linha_id", "Linha"), createOnly: true },
       { ...date("inicio", "Início", true), createOnly: true },
       date("fim", "Fim"),
       { key: "motivo", label: "Motivo", type: "textarea", maxLength: 255 },
     ],
     filters: [
       lineFilter,
-      id("veiculo_id", "ID do veículo", false),
+      id("veiculo_id", "Veículo", false),
       date("data", "Data de vigência"),
     ],
     columns: columns(
@@ -161,7 +161,7 @@ export const transporteConfigs: TransporteConfig[] = [
     create: true,
     edit: true,
     fields: [
-      id("linha_id", "ID da linha"),
+      id("linha_id", "Linha"),
       direction,
       {
         key: "dias_semana",
@@ -193,7 +193,7 @@ export const transporteConfigs: TransporteConfig[] = [
     edit: true,
     fields: [
       reason(),
-      { ...id("veiculo_id", "ID do veículo (vazio: sem veículo)", false) },
+      id("veiculo_id", "Veículo", false),
       {
         key: "janela_inicio",
         label: "Início da janela (hora local)",
@@ -216,7 +216,7 @@ export const transporteConfigs: TransporteConfig[] = [
     filters: [
       ...period,
       lineFilter,
-      id("veiculo_id", "ID do veículo", false),
+      id("veiculo_id", "Veículo", false),
       { ...direction, required: false },
       {
         key: "status",
@@ -312,11 +312,11 @@ export const transporteConfigs: TransporteConfig[] = [
     create: true,
     edit: true,
     fields: [
-      { ...id("linha_id", "ID da linha"), createOnly: true },
-      { ...id("ponto_id", "ID do ponto"), createOnly: true },
+      { ...id("linha_id", "Linha"), createOnly: true },
+      { ...id("ponto_id", "Ponto de embarque"), createOnly: true },
       { ...direction, createOnly: true },
       { key: "ordem", label: "Ordem", type: "number", min: 1, max: 999 },
-      { key: "horario_previsto", label: "Passagem prevista", type: "time" },
+      { key: "horario_previsto", label: "Passagem", type: "time" },
       ...windowFields,
     ],
     filters: [lineFilter, { ...direction, required: false }],
@@ -338,8 +338,8 @@ export const transporteConfigs: TransporteConfig[] = [
     remove: "estudantes.write",
     create: true,
     fields: [
-      id("estudante_id", "ID do estudante"),
-      id("linha_id", "ID da linha adicional"),
+      id("estudante_id", "Estudante"),
+      id("linha_id", "Linha adicional"),
       date("inicio", "Início", true),
       date("fim", "Fim"),
       reason(),
@@ -413,7 +413,7 @@ export const transporteConfigs: TransporteConfig[] = [
       ...period,
       studentFilter,
       lineFilter,
-      id("viagem_id", "ID da viagem", false),
+      id("viagem_id", "Viagem", false),
       {
         key: "metodo",
         label: "Método",
@@ -471,7 +471,7 @@ export const transporteConfigs: TransporteConfig[] = [
         maxLength: 60,
         hint: "Ex.: dispositivo. ou viagem.",
       },
-      id("user_id", "ID do responsável", false),
+      id("user_id", "Responsável", false),
     ],
     columns: columns(
       ["created_at", "Data"],
@@ -505,9 +505,8 @@ export const transporteConfigs: TransporteConfig[] = [
       text("name", "Nome"),
       {
         key: "linhas_ids",
-        label: "IDs das linhas",
+        label: "Linhas vinculadas",
         type: "ids",
-        hint: "Separe os IDs por vírgula. Em branco remove os vínculos.",
       },
     ],
     filters: [],
@@ -516,7 +515,7 @@ export const transporteConfigs: TransporteConfig[] = [
       ["linhas_ids", "Linhas vinculadas"],
     ),
     notice:
-      "Consulte as instituições em páginas de até 15 registros. Use as ações de cada instituição para visualizar ou editar seus dados.",
+      "Use as ações de cada instituição para visualizar ou editar seus dados.",
   },
 ];
 
@@ -526,8 +525,8 @@ export const gerarViagensFields: TransporteField[] = [
   lineFilter,
 ];
 export const presencaManualFields: TransporteField[] = [
-  id("estudante_id", "ID do estudante"),
-  id("viagem_id", "ID da viagem"),
+  id("estudante_id", "Estudante"),
+  id("viagem_id", "Viagem"),
   reason("justificativa", "Justificativa da exceção", 10, 1000),
 ];
 export const parecerFields: TransporteField[] = [

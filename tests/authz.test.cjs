@@ -5,8 +5,8 @@ const { test } = require("node:test");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-function loadAuthz() {
-  const filename = path.resolve(__dirname, "../src/utils/authz.ts");
+function loadModule(file) {
+  const filename = path.resolve(__dirname, "../src", file);
   const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -14,8 +14,23 @@ function loadAuthz() {
     },
   }).outputText;
   const exports = {};
-  vm.runInNewContext(source, { exports }, { filename });
+  vm.runInNewContext(
+    source,
+    {
+      exports,
+      require(name) {
+        return name.startsWith("@/")
+          ? loadModule(`${name.slice(2)}.ts`)
+          : require(name);
+      },
+    },
+    { filename },
+  );
   return exports;
+}
+
+function loadAuthz() {
+  return loadModule("utils/authz.ts");
 }
 
 test("autoriza permissao individual e nega permissao ausente", () => {
@@ -67,4 +82,24 @@ test("protege as novas áreas e preserva acesso específico", () => {
   );
   assert.equal(hasRouteAccess("/administracao", ["roles.view"]), true);
   assert.equal(hasRouteAccess("/embarques", ["linhas.view"]), false);
+});
+
+test("restringe a navegação direta de cada submódulo à permissão correspondente", () => {
+  const { hasRouteAccess } = loadAuthz();
+  for (const [route, allowed, denied] of [
+    ["/administracao/cargos", "roles.view", "auditoria.view"],
+    ["/administracao/instituicoes", "instituicoes.delete", "roles.view"],
+    ["/administracao/auditoria", "auditoria.view", "instituicoes.write"],
+    ["/transportes/recursos/veiculos", "veiculos.view", "geocercas.view"],
+    [
+      "/transportes/recursos/pontos-de-embarque",
+      "geocercas.view",
+      "veiculos.view",
+    ],
+    ["/recadastramento/periodos", "periodos.view", "solicitacoes.view"],
+    ["/recadastramento/solicitacoes", "solicitacoes.view", "periodos.view"],
+  ]) {
+    assert.equal(hasRouteAccess(route, [allowed]), true, route);
+    assert.equal(hasRouteAccess(route, [denied]), false, route);
+  }
 });

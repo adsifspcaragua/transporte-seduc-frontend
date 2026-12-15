@@ -1,5 +1,5 @@
 import { LoginWorkspace } from "@/components/ui/auth/LoginWorkspace";
 
 export default function LoginPage() {
-  return <LoginWorkspace />;
+  return <LoginWorkspace portal="administrativo" />;
 }

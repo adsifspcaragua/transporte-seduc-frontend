@@ -1,8 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback, useState } from "react";
-
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { PermissionBoundary } from "@/components/guard";
 import { AppFooter } from "@/components/ui/layout/AppFooter";
 import { AppHeader } from "@/components/ui/layout/AppHeader";
@@ -11,8 +10,15 @@ import {
   SIDEBAR_COLLAPSED_WIDTH,
   SIDEBAR_EXPANDED_WIDTH,
 } from "@/components/ui/layout/AppSidebar";
+import { useAuthStore } from "@/contexts/auth-store";
+import { getQuerySessionVersion } from "@/services/api/query-cache";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const session = useSyncExternalStore(
+    useAuthStore.subscribe,
+    getQuerySessionVersion,
+    () => 0,
+  );
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(
@@ -44,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
         />
         <main className="min-w-0 px-5 py-6 lg:px-8">
-          <PermissionBoundary>{children}</PermissionBoundary>
+          <PermissionBoundary key={session}>{children}</PermissionBoundary>
         </main>
         <AppFooter />
       </div>

@@ -1,3 +1,4 @@
+import { TransporteLinhasVinculadas } from "./TransporteReferenceField";
 import {
   formatTransporteValue,
   transporteLabels,
@@ -47,6 +48,8 @@ export function TransporteDetails({ value }: { value: unknown }) {
                   <div className="rounded-lg bg-surface-muted p-3">
                     <TransporteDetails value={entry} />
                   </div>
+                ) : key === "linhas_ids" ? (
+                  <TransporteLinhasVinculadas value={entry} />
                 ) : (
                   formatTransporteValue(entry, key)
                 )}

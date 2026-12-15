@@ -1,5 +1,9 @@
 import { api } from "@/services/api/client";
-import { createCachedQuery } from "@/services/api/query-cache";
+import {
+  createCachedQuery,
+  QUERY_STALE_TIME_MS,
+} from "@/services/api/query-cache";
+import { transporteQueryTags } from "@/services/api/query-invalidation";
 import {
   TRANSPORTE_ENDPOINTS,
   transporteEndpoint,
@@ -124,7 +128,18 @@ export const transporteService = {
 export const transporteQuery = createCachedQuery(
   (resource: TransporteResource, filters: TransporteFiltros) =>
     transporteService.list(resource, filters),
+  QUERY_STALE_TIME_MS,
+  transporteQueryTags,
 );
 export const indicadoresTransporteQuery = createCachedQuery(
   transporteService.indicators,
+  QUERY_STALE_TIME_MS,
+  ["indicadores", "linhas"],
+);
+
+export const viagemReferenceQuery = createCachedQuery(
+  (id: string) =>
+    id ? transporteService.detail("viagens", id) : Promise.resolve(null),
+  QUERY_STALE_TIME_MS,
+  transporteQueryTags("viagens"),
 );

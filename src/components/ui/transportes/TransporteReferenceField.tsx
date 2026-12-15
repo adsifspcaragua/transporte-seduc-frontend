@@ -1,11 +1,17 @@
 "use client";
 
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, useEffect, useState } from "react";
 import { Button } from "@/components/buttons";
-import { Checkbox, Input, Select } from "@/components/form/inputs";
+import { PageSegments } from "@/components/pagination/Pagination";
+import { Checkbox, Select } from "@/components/form/inputs";
+import { useAuthz } from "@/hooks/use-authz";
 import { useCachedQuery } from "@/hooks/use-cached-query";
-import { transporteQuery } from "@/services/api/modules/transporte";
+import {
+  transporteQuery,
+  viagemReferenceQuery,
+} from "@/services/api/modules/transporte";
 import { linhasQuery, usersQuery } from "@/services/api/page-queries";
+import type { TransporteMeta } from "@/types/transporte";
 import type { TransporteField } from "./transporteConfig";
 import {
   formatTransporteValue,
@@ -20,91 +26,165 @@ type Props = {
   onChange: (event: ChangeEvent<HTMLSelectElement | HTMLInputElement>) => void;
 };
 
+type ReferenceOption = { value: string; label: string };
+
+function referenceOptions(records: unknown[]): ReferenceOption[] {
+  return records.flatMap((record) => {
+    const id = getTransporteValue(record, "id");
+    const name =
+      getTransporteValue(record, "name") ??
+      getTransporteValue(record, "identificacao") ??
+      getTransporteValue(record, "nome");
+    const label = [
+      name ?? getTransporteValue(record, "linha.name"),
+      name ? getTransporteValue(record, "placa") : null,
+      !name && getTransporteValue(record, "data")
+        ? formatTransporteValue(getTransporteValue(record, "data"))
+        : null,
+      !name ? getTransporteValue(record, "sentido") : null,
+      !name ? getTransporteValue(record, "horario_saida") : null,
+      !name ? getTransporteValue(record, "veiculo.identificacao") : null,
+    ]
+      .filter(Boolean)
+      .join(" — ");
+    return id != null && label ? [{ value: String(id), label }] : [];
+  });
+}
+
+export function useReferenceSearch() {
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState({ text: "", page: 1 });
+  const term = text.trim();
+
+  useEffect(() => {
+    if (term === query.text) return;
+    const timeout = window.setTimeout(
+      () => setQuery({ text: term, page: 1 }),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [query.text, term]);
+
+  return {
+    query,
+    pending: term !== query.text,
+    setText,
+    movePage: (offset: number) =>
+      setQuery((current) => ({ ...current, page: current.page + offset })),
+  };
+}
+
 export function ReferenceSelect({
   field,
   value,
   disabled,
   error,
   onChange,
-  records,
+  records = [],
+  options = referenceOptions(records),
+  selected,
   fetching,
   failed,
   refresh,
+  search,
+  meta,
 }: Props & {
-  records: unknown[];
+  records?: unknown[];
+  options?: ReferenceOption[];
+  selected?: ReferenceOption;
   fetching: boolean;
   failed: boolean;
   refresh: () => void;
+  search?: ReturnType<typeof useReferenceSearch>;
+  meta?: TransporteMeta;
 }) {
-  const [search, setSearch] = useState("");
-  const options = records
-    .map((record) => ({
-      value: String(getTransporteValue(record, "id")),
-      label: String(
-        getTransporteValue(record, "name") ??
-          getTransporteValue(record, "identificacao") ??
-          getTransporteValue(record, "nome") ??
-          [
-            getTransporteValue(record, "linha.name"),
-            getTransporteValue(record, "data")
-              ? formatTransporteValue(getTransporteValue(record, "data"))
-              : null,
-            getTransporteValue(record, "sentido"),
-            getTransporteValue(record, "horario_saida"),
-          ]
-            .filter(Boolean)
-            .join(" — "),
-      ),
-    }))
-    .filter((option) =>
-      option.label
-        .toLocaleLowerCase("pt-BR")
-        .includes(search.toLocaleLowerCase("pt-BR")),
-    );
-  if (value && !options.some((option) => option.value === value))
-    options.unshift({
-      value,
-      label: "Registro selecionado (fora dos resultados)",
-    });
-  if (!field.required) options.unshift({ value: "", label: "Sem seleção" });
+  const label = field.label;
+  const [lastSelection, setLastSelection] = useState<ReferenceOption>();
+  const currentOption = options.find((option) => option.value === value);
+  const selection =
+    currentOption ??
+    selected ??
+    (lastSelection?.value === value ? lastSelection : undefined);
+  const pending = fetching || Boolean(search?.pending);
+  const empty = options.length === 0;
+  const selectOptions = [
+    ...options,
+    ...(!field.required && value ? [{ value: "", label: "Sem seleção" }] : []),
+    ...(value && !currentOption
+      ? [
+          {
+            value,
+            label: selection?.label ?? "Registro selecionado",
+            disabled: true,
+          },
+        ]
+      : []),
+  ];
+  const status = failed
+    ? "Não foi possível carregar os resultados."
+    : pending
+      ? "Buscando resultados…"
+      : search && empty
+        ? "Nenhum resultado encontrado."
+        : search && meta && meta.last_page > 1
+          ? `Página ${meta.current_page} de ${meta.last_page}`
+          : undefined;
+
   return (
-    <div className="min-w-0 space-y-3">
-      <Input
-        label={`Pesquisar: ${field.label.replace(/^ID (da|do) /, "")}`}
-        value={search}
-        hint="Pesquisa nas opções carregadas."
-        disabled={disabled}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      <Select
-        label={field.label.replace("ID da ", "").replace("ID do ", "")}
-        value={value}
-        disabled={disabled || fetching || failed}
-        required={field.required}
-        error={error}
-        hint={failed ? "Não foi possível consultar as opções." : field.hint}
-        onChange={onChange}
-        options={options}
-        placeholder={
-          fetching
-            ? "Carregando opções..."
-            : options.length
-              ? "Selecione"
-              : "Nenhum resultado nesta página"
-        }
-      />
-      {failed && (
-        <Button
-          size="sm"
-          fullWidth={false}
-          variant="secondary"
-          disabled={disabled}
-          onClick={refresh}
-        >
-          Tentar novamente
-        </Button>
-      )}
-    </div>
+    <Select
+      aria-label={label}
+      containerClassName="max-w-sm flex-[1_1_17rem]"
+      label={label}
+      name={field.key}
+      value={value}
+      disabled={disabled}
+      required={field.required}
+      error={error}
+      hint={field.hint}
+      onChange={(event) => {
+        const option = options.find(
+          (entry) => entry.value === event.target.value,
+        );
+        setLastSelection(option);
+        onChange(event);
+      }}
+      options={selectOptions}
+      search={{
+        label: `Pesquisar: ${label.toLocaleLowerCase("pt-BR")}`,
+        onChange: search?.setText,
+        pending,
+        status,
+        footer: (focusSearch) =>
+          failed ? (
+            <div className="p-2">
+              <Button
+                size="sm"
+                fullWidth={false}
+                variant="secondary"
+                onClick={() => {
+                  focusSearch();
+                  refresh();
+                }}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          ) : search && meta && meta.last_page > 1 ? (
+            <div className="flex justify-end p-2">
+              <PageSegments
+                compact
+                currentPage={search.query.page}
+                lastPage={meta.last_page}
+                disabled={pending}
+                onPageChange={(next) => {
+                  focusSearch();
+                  search.movePage(next > search.query.page ? 1 : -1);
+                }}
+              />
+            </div>
+          ) : undefined,
+      }}
+    />
   );
 }
 
@@ -134,31 +214,6 @@ export function TransporteResponsavelField(props: Props) {
   );
 }
 
-export function TransporteResponsavelDisponivelField(
-  props: Props & { records: unknown[] },
-) {
-  const records = Array.from(
-    new Map(
-      props.records.map(
-        (record) => [String(getTransporteValue(record, "id")), record] as const,
-      ),
-    ).values(),
-  );
-  return (
-    <ReferenceSelect
-      {...props}
-      records={records}
-      field={{
-        ...props.field,
-        hint: "Responsáveis dos registros carregados. Navegue pelas páginas para encontrar outros.",
-      }}
-      fetching={false}
-      failed={false}
-      refresh={() => {}}
-    />
-  );
-}
-
 export function TransporteLinhasField({
   field,
   value,
@@ -171,7 +226,7 @@ export function TransporteLinhasField({
   return (
     <fieldset
       disabled={disabled || result.isLoading || Boolean(result.error)}
-      className="min-w-0 space-y-3 md:col-span-2"
+      className="min-w-0 basis-full space-y-3"
     >
       <legend className="mb-2 text-sm font-medium">Linhas vinculadas</legend>
       <p className="text-xs text-content-muted">
@@ -214,51 +269,66 @@ export function TransporteLinhasField({
   );
 }
 
+function LinhasPorNome({ ids }: { ids: unknown[] }) {
+  const result = useCachedQuery(linhasQuery);
+  if (result.isLoading) return "Carregando linhas…";
+  const names = new Map(
+    result.data?.map((line) => [String(line.id), line.name]),
+  );
+  return ids
+    .map((id) => names.get(String(id)) ?? "Linha indisponível")
+    .join(", ");
+}
+
+export function TransporteLinhasVinculadas({ value }: { value: unknown }) {
+  const { can } = useAuthz();
+  if (!Array.isArray(value) || value.length === 0) return "Sem vínculos";
+  if (!can("linhas.view")) return `${value.length} linha(s) vinculada(s)`;
+  return <LinhasPorNome ids={value} />;
+}
+
 export function TransporteReferenceField(
-  props: Props & { resource: "veiculos" | "pontos" | "viagens" },
+  props: Props & { resource: "veiculos" | "pontos" },
 ) {
-  const [page, setPage] = useState(1);
-  const result = useCachedQuery(transporteQuery, props.resource, {
-    page,
-    per_page: 15,
-  });
-  const meta = result.data?.meta;
+  const result = useCachedQuery(transporteQuery, props.resource, {});
   return (
-    <div className="min-w-0 space-y-3">
-      <ReferenceSelect
-        {...props}
-        records={result.data?.data ?? []}
-        fetching={result.isLoading}
-        failed={Boolean(result.error)}
-        refresh={() => void result.refresh()}
-      />
-      {meta && meta.last_page > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            fullWidth={false}
-            disabled={props.disabled || result.isFetching || page <= 1}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Anterior
-          </Button>
-          <span className="text-xs text-content-muted">
-            Página {page} de {meta.last_page}
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            fullWidth={false}
-            disabled={
-              props.disabled || result.isFetching || page >= meta.last_page
-            }
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Próxima
-          </Button>
-        </div>
-      )}
-    </div>
+    <ReferenceSelect
+      {...props}
+      records={result.data?.data ?? []}
+      fetching={result.isLoading}
+      failed={Boolean(result.error)}
+      refresh={() => void result.refresh()}
+    />
+  );
+}
+
+export function TransporteViagemField(props: Props) {
+  const search = useReferenceSearch();
+  const result = useCachedQuery(transporteQuery, "viagens", {
+    page: search.query.page,
+    per_page: 15,
+    ...(search.query.text ? { search: search.query.text } : {}),
+  });
+  const records = result.data?.data ?? [];
+  const absent =
+    props.value &&
+    !records.some(
+      (record) => String(getTransporteValue(record, "id")) === props.value,
+    );
+  const selected = useCachedQuery(
+    viagemReferenceQuery,
+    absent ? props.value : "",
+  );
+  return (
+    <ReferenceSelect
+      {...props}
+      records={records}
+      selected={referenceOptions(selected.data ? [selected.data] : [])[0]}
+      fetching={result.isLoading || result.isFetching}
+      failed={Boolean(result.error)}
+      refresh={() => void result.refresh()}
+      search={search}
+      meta={result.data?.meta}
+    />
   );
 }

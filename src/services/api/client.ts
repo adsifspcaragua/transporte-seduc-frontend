@@ -3,7 +3,11 @@ import { API_ENDPOINTS } from "@/services/api/endpoints";
 import { env } from "@/services/api/env";
 import { setupInterceptors } from "@/services/api/interceptors";
 import { invalidatePendingRequests } from "@/services/api/pending-request";
-import { invalidateQueries } from "@/services/api/query-cache";
+import {
+  getQuerySessionVersion,
+  invalidateQueries,
+} from "@/services/api/query-cache";
+import { mutationQueryTags } from "@/services/api/query-invalidation";
 
 function getBackendBaseURL() {
   if (!env.apiUrl) return "";
@@ -43,14 +47,21 @@ const csrfClient = axios.create({
   },
 });
 
+const publicRequestSessions = new WeakMap<object, number>();
 publicApi.interceptors.request.use((config) => {
+  publicRequestSessions.set(config, getQuerySessionVersion());
   if (config.method && config.method !== "get") invalidatePendingRequests();
   return config;
 });
 publicApi.interceptors.response.use((response) => {
-  if (response.config.method && response.config.method !== "get") {
+  if (
+    response.config.method &&
+    response.config.method !== "get" &&
+    publicRequestSessions.get(response.config) === getQuerySessionVersion()
+  ) {
     invalidatePendingRequests();
-    invalidateQueries();
+    const tags = mutationQueryTags(response.config.url);
+    if (!tags || tags.length > 0) invalidateQueries(tags);
   }
   return response;
 });

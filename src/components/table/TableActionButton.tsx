@@ -33,7 +33,7 @@ export default function TableActionButton({
     <span className="inline-flex">
       <Button
         aria-label={ariaLabel}
-        className="size-8 rounded-md p-0 [&>span>svg]:size-4"
+        className="size-9 rounded-md p-0 [&>span>svg]:size-4"
         fullWidth={false}
         leftIcon={icon}
         loading={loading}

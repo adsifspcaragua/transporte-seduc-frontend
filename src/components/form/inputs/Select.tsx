@@ -19,6 +19,7 @@ import {
 } from "react";
 import { cn } from "@/utils/cn";
 import type { InputVariant } from "./Input";
+import SearchInput from "./SearchInput";
 
 type SelectOption = {
   label: string;
@@ -44,6 +45,13 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   options?: SelectOption[];
   placeholder?: string;
   rightElement?: ReactNode;
+  search?: {
+    label: string;
+    onChange?: (value: string) => void;
+    status?: string;
+    pending?: boolean;
+    footer?: (focusSearch: () => void) => ReactNode;
+  };
 };
 
 const variantClasses: Record<
@@ -135,7 +143,7 @@ function getNextEnabledIndex(
     return -1;
   }
 
-  let nextIndex = startIndex;
+  let nextIndex = startIndex < 0 && direction === -1 ? 0 : startIndex;
 
   for (let count = 0; count < options.length; count += 1) {
     nextIndex = (nextIndex + direction + options.length) % options.length;
@@ -186,10 +194,12 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
       placeholder = "",
       children,
       rightElement,
+      search,
       value,
       defaultValue,
       disabled,
       onChange,
+      "aria-label": ariaLabel,
       ...props
     },
     ref,
@@ -200,9 +210,12 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const rootRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const listboxRef = useRef<HTMLDivElement>(null);
+    const menuContentRef = useRef<HTMLDivElement>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
     const selectRef = useRef<HTMLSelectElement | null>(null);
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
+    const [searchValue, setSearchValue] = useState("");
     const [listboxPlacement, setListboxPlacement] =
       useState<ListboxPlacement>("bottom");
     const [listboxMaxHeight, setListboxMaxHeight] = useState<number>();
@@ -220,7 +233,19 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
       [children, options],
     );
 
-    const allOptions = parsedOptions;
+    const localSearch = search && !search.onChange;
+    const allOptions = useMemo(() => {
+      const term = localSearch
+        ? searchValue.trim().toLocaleLowerCase("pt-BR")
+        : "";
+      return term
+        ? parsedOptions.filter(
+            (option) =>
+              !option.value ||
+              option.label.toLocaleLowerCase("pt-BR").includes(term),
+          )
+        : parsedOptions;
+    }, [localSearch, parsedOptions, searchValue]);
 
     const selectedOption = parsedOptions.find(
       (option) => option.value === selectedValue,
@@ -262,7 +287,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
     }
 
     function chooseOption(option: SelectOption) {
-      if (disabled || option.disabled) {
+      if (disabled || option.disabled || search?.pending) {
         return;
       }
 
@@ -272,6 +297,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
 
       emitChange(option.value);
       setIsOpen(false);
+      if (search) triggerRef.current?.focus();
     }
 
     function openListbox() {
@@ -282,7 +308,8 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
       setIsOpen(true);
     }
 
-    function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    function handleKeyDown(event: KeyboardEvent, fromSearch = false) {
+      if (event.nativeEvent.isComposing) return;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
 
@@ -291,16 +318,18 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           return;
         }
 
-        setActiveIndex((current) =>
-          getNextEnabledIndex(
-            allOptions,
-            current,
-            event.key === "ArrowDown" ? 1 : -1,
-          ),
+        const index = getNextEnabledIndex(
+          allOptions,
+          activeIndex,
+          event.key === "ArrowDown" ? 1 : -1,
         );
+        setActiveIndex(index);
+        document
+          .getElementById(`${listboxId}-option-${index}`)
+          ?.scrollIntoView({ block: "nearest" });
       }
 
-      if (event.key === "Enter" || event.key === " ") {
+      if (event.key === "Enter" || (!fromSearch && event.key === " ")) {
         event.preventDefault();
 
         if (!isOpen) {
@@ -316,9 +345,19 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
       }
 
       if (event.key === "Escape") {
+        if (isOpen && search) {
+          event.preventDefault();
+          event.stopPropagation();
+          triggerRef.current?.focus();
+        }
         setIsOpen(false);
       }
     }
+
+    const searchable = Boolean(search);
+    useEffect(() => {
+      if (isOpen && searchable) searchRef.current?.focus();
+    }, [isOpen, searchable]);
 
     useEffect(() => {
       if (!isOpen) {
@@ -335,18 +374,20 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           : getNextEnabledIndex(allOptions, -1, 1),
       );
 
-      function handlePointerDown(event: PointerEvent) {
+      function closeOutside(event: Event) {
         if (!rootRef.current?.contains(event.target as Node)) {
           setIsOpen(false);
         }
       }
 
-      document.addEventListener("pointerdown", handlePointerDown);
+      document.addEventListener("pointerdown", closeOutside);
+      if (searchable) document.addEventListener("focusin", closeOutside);
 
       return () => {
-        document.removeEventListener("pointerdown", handlePointerDown);
+        document.removeEventListener("pointerdown", closeOutside);
+        if (searchable) document.removeEventListener("focusin", closeOutside);
       };
-    }, [allOptions, isOpen, selectedValue]);
+    }, [allOptions, isOpen, searchable, selectedValue]);
 
     useLayoutEffect(() => {
       if (!isOpen || !triggerRef.current || shouldRenderListboxInPopover) {
@@ -373,7 +414,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
         );
         const desiredHeight = Math.min(
           256,
-          Math.max(48, allOptions.length * 48),
+          Math.max(48, allOptions.length * 48 + (searchable ? 112 : 0)),
         );
         const shouldOpenAbove =
           availableBelow < desiredHeight && availableAbove > availableBelow;
@@ -382,7 +423,9 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           : availableBelow;
 
         setListboxPlacement(shouldOpenAbove ? "top" : "bottom");
-        setListboxMaxHeight(Math.min(256, availableHeight));
+        setListboxMaxHeight(
+          Math.min(256, Math.max(availableHeight, searchable ? 112 : 0)),
+        );
       }
 
       updateListboxPlacement();
@@ -393,34 +436,48 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
         window.removeEventListener("resize", updateListboxPlacement);
         window.removeEventListener("scroll", updateListboxPlacement, true);
       };
-    }, [allOptions.length, isOpen, shouldRenderListboxInPopover]);
+    }, [allOptions.length, isOpen, searchable, shouldRenderListboxInPopover]);
 
     useLayoutEffect(() => {
       if (
         !isOpen ||
         !shouldRenderListboxInPopover ||
         !triggerRef.current ||
-        !listboxRef.current
+        !listboxRef.current ||
+        !menuContentRef.current
       ) {
         return;
       }
 
       const trigger = triggerRef.current;
       const listbox = listboxRef.current;
+      const menuContent = menuContentRef.current;
 
       listbox.showPopover();
 
       function positionListbox() {
         const triggerRect = trigger.getBoundingClientRect();
         const spacing = 8;
-        const desiredHeight = Math.min(256, Math.max(48, listbox.offsetHeight));
-        const availableBelow =
-          window.innerHeight - triggerRect.bottom - spacing;
-        const top =
-          availableBelow >= desiredHeight
-            ? triggerRect.bottom + spacing
-            : Math.max(spacing, triggerRect.top - desiredHeight - spacing);
         listbox.style.width = `${triggerRect.width}px`;
+        const desiredHeight = Math.min(
+          256,
+          Math.max(
+            48,
+            listbox.scrollHeight + listbox.offsetHeight - listbox.clientHeight,
+          ),
+        );
+        const availableAbove = triggerRect.top - spacing * 2;
+        const availableBelow =
+          window.innerHeight - triggerRect.bottom - spacing * 2;
+        const above =
+          availableBelow < desiredHeight && availableAbove > availableBelow;
+        const height = Math.min(
+          desiredHeight,
+          Math.max(spacing, above ? availableAbove : availableBelow),
+        );
+        const top = above
+          ? triggerRect.top - spacing - height
+          : triggerRect.bottom + spacing;
         const left = Math.max(
           spacing,
           Math.min(
@@ -429,17 +486,14 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           ),
         );
 
-        listbox.style.maxHeight = `${Math.min(
-          desiredHeight,
-          Math.max(spacing, window.innerHeight - spacing * 2),
-        )}px`;
+        listbox.style.maxHeight = `${height}px`;
         listbox.style.top = `${top}px`;
         listbox.style.left = `${left}px`;
       }
 
       positionListbox();
       const resizeObserver = new ResizeObserver(positionListbox);
-      resizeObserver.observe(listbox);
+      resizeObserver.observe(menuContent);
       window.addEventListener("resize", positionListbox);
       window.addEventListener("scroll", positionListbox, true);
 
@@ -494,6 +548,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
             ref={setSelectRef}
             tabIndex={-1}
             aria-hidden="true"
+            aria-label={ariaLabel}
             required={required}
             disabled={disabled}
             value={selectedValue}
@@ -523,11 +578,15 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-controls={listboxId}
             aria-expanded={isOpen}
             aria-haspopup="listbox"
+            aria-label={ariaLabel}
+            aria-describedby={
+              ariaLabel && displayText ? `${selectId}-value` : undefined
+            }
             aria-invalid={hasError}
             data-field-error={hasError ? "true" : undefined}
             data-field-role="select"
             onClick={() => setIsOpen((current) => !current && !disabled)}
-            onKeyDown={handleKeyDown}
+            onKeyDown={(event) => handleKeyDown(event)}
             className={cn(
               "peer flex min-h-10 min-w-0 w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2 text-left text-sm font-medium outline-none transition-all duration-200 disabled:cursor-default disabled:border-field-disabled-border disabled:bg-field-disabled-surface disabled:text-field-disabled-content disabled:shadow-inner disabled:shadow-content-disabled/10",
               variantClasses[variant].field,
@@ -539,6 +598,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
             )}
           >
             <span
+              id={`${selectId}-value`}
               className={cn(
                 "min-w-0 whitespace-normal break-words",
                 !selectedValue && variantClasses[variant].placeholder,
@@ -583,10 +643,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           {isOpen && (
             <div
               ref={listboxRef}
-              id={listboxId}
               popover={shouldRenderListboxInPopover ? "manual" : undefined}
-              role="listbox"
-              aria-labelledby={selectId}
               className={cn(
                 "select-scrollbar z-[60] w-full overflow-y-auto rounded-lg border border-border-subtle bg-surface-primary py-1 text-sm text-content-primary shadow-xl shadow-content-primary/10",
                 shouldRenderListboxInPopover
@@ -605,54 +662,103 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
                   : { maxHeight: listboxMaxHeight }
               }
             >
-              {allOptions.length > 0 ? (
-                allOptions.map((option, index) => {
-                  const isSelected = option.value === selectedValue;
-                  const isActive = index === activeIndex;
+              <div ref={menuContentRef}>
+                {search && (
+                  <div className="sticky top-0 z-10 bg-surface-primary p-2">
+                    <SearchInput
+                      ref={searchRef}
+                      aria-label={search.label}
+                      role="combobox"
+                      aria-expanded={isOpen}
+                      aria-controls={listboxId}
+                      aria-autocomplete="list"
+                      aria-activedescendant={
+                        !search.pending && activeIndex >= 0
+                          ? `${listboxId}-option-${activeIndex}`
+                          : undefined
+                      }
+                      maxLength={100}
+                      placeholder={search.label}
+                      value={searchValue}
+                      onChange={(event) => {
+                        setSearchValue(event.target.value);
+                        search.onChange?.(event.target.value);
+                      }}
+                      onKeyDown={(event) => handleKeyDown(event, true)}
+                    />
+                  </div>
+                )}
+                <div
+                  id={listboxId}
+                  role="listbox"
+                  aria-labelledby={selectId}
+                  aria-busy={search?.pending}
+                >
+                  {allOptions.length > 0 && !search?.pending ? (
+                    allOptions.map((option, index) => {
+                      const isSelected = option.value === selectedValue;
+                      const isActive = index === activeIndex;
 
-                  return (
-                    <button
-                      key={`${option.value}-${option.label}`}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      disabled={option.disabled}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      onClick={() => chooseOption(option)}
-                      className={cn(
-                        "flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left font-medium transition-colors",
-                        isSelected &&
-                          "bg-[#e4ebf5] text-brand-600 hover:bg-[#dbe6f2] active:bg-[#d1dfed]",
-                        !isSelected &&
-                          isActive &&
-                          "bg-surface-muted text-brand-700 active:bg-[#e4ebf5]",
-                        !isSelected &&
-                          !isActive &&
-                          "text-content-secondary hover:bg-surface-muted hover:text-brand-700 active:bg-[#e4ebf5]",
-                        option.disabled &&
-                          "cursor-default bg-transparent text-content-disabled hover:bg-transparent hover:text-content-disabled",
-                        optionClassName,
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 whitespace-normal break-words",
-                          isSelected && "font-bold",
-                        )}
-                      >
-                        {option.label}
-                      </span>
-                      {isSelected && (
-                        <Check className="size-4 shrink-0 text-brand-600" />
-                      )}
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="flex min-h-10 w-full items-center px-4 py-2.5 text-left font-medium text-content-disabled">
-                  Nenhuma opção disponível
+                      return (
+                        <button
+                          key={`${option.value}-${option.label}`}
+                          id={`${listboxId}-option-${index}`}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          disabled={option.disabled}
+                          onMouseEnter={() => setActiveIndex(index)}
+                          onClick={() => chooseOption(option)}
+                          className={cn(
+                            "flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left font-medium transition-colors",
+                            isSelected &&
+                              "bg-[#e4ebf5] text-brand-600 hover:bg-[#dbe6f2] active:bg-[#d1dfed]",
+                            !isSelected &&
+                              isActive &&
+                              "bg-surface-muted text-brand-700 active:bg-[#e4ebf5]",
+                            !isSelected &&
+                              !isActive &&
+                              "text-content-secondary hover:bg-surface-muted hover:text-brand-700 active:bg-[#e4ebf5]",
+                            option.disabled &&
+                              "cursor-default bg-transparent text-content-disabled hover:bg-transparent hover:text-content-disabled",
+                            optionClassName,
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 whitespace-normal break-words",
+                              isSelected && "font-bold",
+                            )}
+                          >
+                            {option.label}
+                          </span>
+                          {isSelected && (
+                            <Check className="size-4 shrink-0 text-brand-600" />
+                          )}
+                        </button>
+                      );
+                    })
+                  ) : !search ? (
+                    <div className="flex min-h-10 w-full items-center px-4 py-2.5 text-left font-medium text-content-disabled">
+                      Nenhuma opção disponível
+                    </div>
+                  ) : null}
                 </div>
-              )}
+                {search && (
+                  <>
+                    <div
+                      aria-live="polite"
+                      className="px-3 text-xs text-content-muted"
+                    >
+                      {search.status ??
+                        (allOptions.some((option) => option.value)
+                          ? ""
+                          : "Nenhum resultado encontrado.")}
+                    </div>
+                    {search.footer?.(() => searchRef.current?.focus())}
+                  </>
+                )}
+              </div>
             </div>
           )}
         </div>

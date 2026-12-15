@@ -1,5 +1,5 @@
-import { RecadastroAdminWorkspace } from "@/components/ui/recadastro/RecadastroAdminWorkspace";
+import { ModuleLanding } from "@/components/ui/layout/ModuleLayout";
 
 export default function RecadastramentoPage() {
-  return <RecadastroAdminWorkspace />;
+  return <ModuleLanding group="recadastramento" />;
 }

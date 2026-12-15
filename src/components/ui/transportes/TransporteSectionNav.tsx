@@ -1,8 +1,5 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useAuthz } from "@/hooks/use-authz";
+import { ModuleNavigation } from "@/components/ui/layout/ModuleNavigation";
+import type { ModuleLink } from "@/services/navigation/module-navigation";
 
 const areas = {
   gestao: [
@@ -15,6 +12,7 @@ const areas = {
     {
       label: "Recursos",
       href: "/transportes/recursos",
+      matchDescendants: true,
       permissions: ["veiculos.view", "geocercas.view"],
     },
   ],
@@ -40,30 +38,15 @@ const areas = {
       permissions: ["dispositivos.view"],
     },
   ],
-} as const;
+} satisfies Record<string, ModuleLink[]>;
 
 export function TransporteSectionNav({ area }: { area: keyof typeof areas }) {
-  const pathname = usePathname();
-  const { canAny } = useAuthz();
   return (
-    <nav
-      aria-label={
+    <ModuleNavigation
+      label={
         area === "gestao" ? "Gestão do transporte" : "Embarques e presenças"
       }
-      className="flex flex-wrap gap-2 border-b border-border-subtle pb-3"
-    >
-      {areas[area]
-        .filter((item) => canAny([...item.permissions]))
-        .map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={pathname === item.href ? "page" : undefined}
-            className={`rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 ${pathname === item.href ? "bg-brand-700 text-white" : "bg-white text-brand-700"}`}
-          >
-            {item.label}
-          </Link>
-        ))}
-    </nav>
+      items={areas[area]}
+    />
   );
 }

@@ -17,10 +17,14 @@ const VALIDADE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function lembrarConta(user: AuthUser) {
   if (!isStudentAccount(user)) return;
+  const { id, name, roles, permissions, portal, ativo } = user;
   try {
     window.localStorage.setItem(
       CHAVE,
-      JSON.stringify({ user, salvaEm: Date.now() }),
+      JSON.stringify({
+        user: { id, name, roles, permissions, portal, ativo, email: "" },
+        salvaEm: Date.now(),
+      }),
     );
   } catch {
     // Sem armazenamento (navegação privada): o portal só não abre offline.

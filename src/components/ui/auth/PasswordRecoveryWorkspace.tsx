@@ -6,11 +6,19 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Button } from "@/components/buttons";
 import { Input, PasswordInput } from "@/components/form/inputs";
+import { authEmailInputPresentation } from "@/components/ui/auth/authEmailInputPresentation";
+import { authPrimaryButtonPresentation } from "@/components/ui/auth/authPresentation";
 import {
   type PasswordRecoveryErrors,
   validatePasswordRecovery,
 } from "@/components/ui/auth/passwordRecoveryPresentation";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import { passwordService } from "@/services/api/modules/password";
+import {
+  loginPath,
+  recoveryPath,
+} from "@/services/navigation/account-navigation";
+import type { AuthPortal } from "@/types/auth";
 import { scheduleFocusFirstFieldError } from "@/utils/focus-first-field-error";
 
 type ApiError = {
@@ -22,10 +30,12 @@ export function PasswordRecoveryWorkspace({
   reset = false,
   token = "",
   initialEmail = "",
+  portal,
 }: {
   reset?: boolean;
   token?: string;
   initialEmail?: string;
+  portal: AuthPortal | null;
 }) {
   const [form, setForm] = useState({
     email: initialEmail,
@@ -100,9 +110,15 @@ export function PasswordRecoveryWorkspace({
           width={633}
           priority
         />
-        <h1 className="text-center text-2xl font-bold text-brand-600">
-          {reset ? "Redefinir senha" : "Recuperar acesso"}
-        </h1>
+        <PageHeader
+          title={reset ? "Redefinir senha" : "Recuperar acesso"}
+          description={
+            reset
+              ? "Informe o e-mail da conta e escolha uma nova senha."
+              : "Informe o e-mail da sua conta para receber o link de redefinição."
+          }
+          className="text-center [&>div]:justify-center"
+        />
         {message ? (
           <output className="rounded-lg bg-brand-100 p-4 text-sm text-brand-700">
             {message}
@@ -120,12 +136,8 @@ export function PasswordRecoveryWorkspace({
             className="space-y-5"
             noValidate
           >
-            <p className="text-sm text-content-secondary">
-              {reset
-                ? "Informe o e-mail da conta e escolha uma nova senha."
-                : "Informe o e-mail da sua conta para receber o link de redefinição."}
-            </p>
             <Input
+              {...(!reset && authEmailInputPresentation)}
               autoComplete="email"
               error={errors.email}
               label="E-mail"
@@ -169,25 +181,39 @@ export function PasswordRecoveryWorkspace({
                 {error}
               </p>
             )}
-            <Button className="w-full" loading={loading} type="submit">
+            <Button
+              {...(!reset && authPrimaryButtonPresentation)}
+              loading={loading}
+              type="submit"
+            >
               {reset ? "Salvar nova senha" : "Enviar link"}
             </Button>
           </form>
         )}
         {reset && (
           <Link
-            href="/recuperar-senha"
+            href={recoveryPath(portal)}
             className="block text-center text-sm font-semibold text-brand-600 underline"
           >
             Solicitar novo link
           </Link>
         )}
         <Link
-          href="/login"
+          href={loginPath(portal)}
           className="block text-center text-sm font-semibold text-brand-600 underline"
         >
-          Voltar para o login
+          {portal === "estudante"
+            ? "Voltar ao Portal do Estudante"
+            : "Voltar ao acesso administrativo"}
         </Link>
+        {!portal && (
+          <Link
+            href={loginPath("estudante")}
+            className="block text-center text-sm font-semibold text-brand-600 underline"
+          >
+            Voltar ao Portal do Estudante
+          </Link>
+        )}
       </section>
     </main>
   );

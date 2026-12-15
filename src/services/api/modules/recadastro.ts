@@ -28,6 +28,29 @@ function unwrapCollection<T>(payload: CollectionResponse<T>) {
   return payload.data?.data ?? [];
 }
 
+const SOLICITACOES_API_PAGE_SIZE = 10;
+
+const fetchSolicitacoesPage = sharePendingRequest(
+  async (params: Omit<SolicitacoesRecadastroParams, "per_page">) => {
+    const { data } = await api.get<
+      PaginatedSolicitacoesRecadastro | { message: string }
+    >(API_ENDPOINTS.RECADASTRO.SOLICITACOES, { params });
+    return "data" in data
+      ? data
+      : {
+          data: [],
+          meta: {
+            current_page: 1,
+            from: null,
+            last_page: 1,
+            per_page: SOLICITACOES_API_PAGE_SIZE,
+            to: null,
+            total: 0,
+          },
+        };
+  },
+);
+
 export const recadastroService = {
   /** Primeira etapa: CPF novo segue para a inscricao; com cadastro, so envia o codigo. */
   async acessar(cpf: string) {
@@ -102,26 +125,50 @@ export const recadastroService = {
     return data;
   },
 
-  listSolicitacoes: sharePendingRequest(
-    async (params: SolicitacoesRecadastroParams = {}) => {
-      const { data } = await api.get<
-        PaginatedSolicitacoesRecadastro | { message: string }
-      >(API_ENDPOINTS.RECADASTRO.SOLICITACOES, { params });
-      return "data" in data
-        ? data
-        : {
-            data: [],
-            meta: {
-              current_page: 1,
-              from: null,
-              last_page: 1,
-              per_page: 10,
-              to: null,
-              total: 0,
-            },
-          };
-    },
-  ),
+  async listSolicitacoes({
+    per_page: perPage = SOLICITACOES_API_PAGE_SIZE,
+    ...filters
+  }: SolicitacoesRecadastroParams = {}): Promise<PaginatedSolicitacoesRecadastro> {
+    if (perPage === SOLICITACOES_API_PAGE_SIZE) {
+      return fetchSolicitacoesPage(filters);
+    }
+
+    // A API pagina em blocos fixos de 10. Busca só os blocos que cobrem a
+    // página exibida, com os mesmos filtros e na ordem devolvida pelo servidor.
+    const page = filters.page ?? 1;
+    const start = (page - 1) * perPage;
+    const firstApiPage = Math.floor(start / SOLICITACOES_API_PAGE_SIZE) + 1;
+    const first = await fetchSolicitacoesPage({
+      ...filters,
+      page: firstApiPage,
+    });
+    const { total } = first.meta;
+    const lastApiPage = Math.min(
+      Math.ceil((start + perPage) / SOLICITACOES_API_PAGE_SIZE),
+      first.meta.last_page,
+    );
+    const remaining = await Promise.all(
+      Array.from({ length: lastApiPage - firstApiPage }, (_, index) =>
+        fetchSolicitacoesPage({ ...filters, page: firstApiPage + index + 1 }),
+      ),
+    );
+    const offset = start % SOLICITACOES_API_PAGE_SIZE;
+    const data = [first, ...remaining]
+      .flatMap((block) => block.data)
+      .slice(offset, offset + perPage);
+
+    return {
+      data,
+      meta: {
+        current_page: data.length ? page : 1,
+        from: data.length ? start + 1 : null,
+        last_page: Math.max(1, Math.ceil(total / perPage)),
+        per_page: perPage,
+        to: data.length ? start + data.length : null,
+        total,
+      },
+    };
+  },
 
   async analisar(id: number, payload: AnaliseRecadastroPayload) {
     const { data } = await api.put<DataResponse<SolicitacaoRecadastro>>(

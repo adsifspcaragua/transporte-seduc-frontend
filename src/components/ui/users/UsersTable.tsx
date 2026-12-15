@@ -121,7 +121,7 @@ export function UsersTable({
                   icon={<Pencil aria-hidden="true" />}
                   onClick={() => onEdit(user)}
                   tooltip="Editar usuário"
-                  variant="light"
+                  variant="ghost"
                 />
               )}
               {canWrite && canChangeStatusOrDelete && (

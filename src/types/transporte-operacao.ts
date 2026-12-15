@@ -2,7 +2,11 @@ import type { Linha } from "./inscricao";
 import type { TransporteResources } from "./transporte";
 
 export type TransportePeriod = { de: string; ate: string };
-export type TransporteRead<T> = { data?: T[]; error?: string };
+export type TransporteRead<T> = {
+  data?: T[];
+  error?: string;
+  isLoading?: boolean;
+};
 export type OperacaoResource =
   | "veiculos"
   | "atribuicoes"

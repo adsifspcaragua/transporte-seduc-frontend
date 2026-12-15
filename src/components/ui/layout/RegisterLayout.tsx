@@ -14,12 +14,27 @@ type Props = {
   title?: string;
 };
 
-const steps = [
-  "Identidade Civil",
-  "Endereço e Contato",
-  "Dados Institucionais",
-  "Documentação",
-  "Revisão e Confirmação",
+export const registerSteps = [
+  {
+    title: "Identidade Civil",
+    description: "Preencha seus dados pessoais e de identificação.",
+  },
+  {
+    title: "Endereço e Contato",
+    description: "Informe seu endereço residencial e seus canais de contato.",
+  },
+  {
+    title: "Dados Institucionais",
+    description: "Informe sua instituição, curso e dados do deslocamento.",
+  },
+  {
+    title: "Documentação",
+    description: "Anexe os documentos exigidos para a análise do seu cadastro.",
+  },
+  {
+    title: "Revisão e Confirmação",
+    description: "Confira os dados e documentos antes de enviar para análise.",
+  },
 ];
 
 const statusLabels: Record<RegisterStepStatus, string> = {
@@ -35,14 +50,16 @@ export default function Register({
   title = "Realize seu cadastro",
 }: Props) {
   const currentStep =
-    step === null ? steps.length : Math.min(step + 1, steps.length);
-  const progress = Math.round((currentStep / steps.length) * 100);
+    step === null
+      ? registerSteps.length
+      : Math.min(step + 1, registerSteps.length);
+  const progress = Math.round((currentStep / registerSteps.length) * 100);
 
   return (
     <div className="flex min-h-screen bg-slate-100">
       <aside className="sticky top-0 hidden h-screen w-143.75 shrink-0 flex-col overflow-hidden bg-brand-600 p-6 text-white lg:flex">
         <div className="w-full">
-          <Link href="/login">
+          <Link href="/area-estudante">
             <Image
               src="/logo_caraguatatuba_white.svg"
               alt="Logo da Prefeitura Municipal de Caraguatatuba"
@@ -60,7 +77,7 @@ export default function Register({
           <div className="mt-8">
             <div className="mb-3 flex items-center justify-between text-sm font-bold text-brand-050">
               <span>
-                Etapa {currentStep} de {steps.length}
+                Etapa {currentStep} de {registerSteps.length}
               </span>
               <span>{progress}%</span>
             </div>
@@ -74,10 +91,10 @@ export default function Register({
 
           <div className="mt-10">
             <ol className="flex flex-col">
-              {steps.map((item, index) => {
+              {registerSteps.map(({ title: stepTitle }, index) => {
                 const status = stepStatuses[index] ?? "pending";
                 const isActive = step !== null && index === step;
-                const isLast = index === steps.length - 1;
+                const isLast = index === registerSteps.length - 1;
                 const isComplete = status === "complete";
 
                 const marker = isComplete ? (
@@ -87,7 +104,7 @@ export default function Register({
                 );
 
                 return (
-                  <li key={item} className="grid grid-cols-[4.5rem_1fr]">
+                  <li key={stepTitle} className="grid grid-cols-[4.5rem_1fr]">
                     <div className="relative flex justify-center">
                       <div
                         className={cn(
@@ -136,7 +153,7 @@ export default function Register({
                               !isActive && isComplete && "text-white",
                             )}
                           >
-                            {item}
+                            {stepTitle}
                           </span>
                           <span
                             className={cn(

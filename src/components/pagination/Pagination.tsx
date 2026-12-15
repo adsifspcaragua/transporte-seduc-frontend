@@ -1,22 +1,37 @@
+"use client";
+
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { Select } from "@/components/form/inputs";
 import { cn } from "@/utils/cn";
 
 type PaginationItem = "end-ellipsis" | "start-ellipsis" | number;
 
-type PaginationProps = {
+type PageSegmentsProps = {
   currentPage: number;
-  from: number | null;
-  lastPage: number;
+  lastPage?: number;
+  disabled?: boolean;
+  hasNextPage?: boolean;
+  compact?: boolean;
+  onPageChange: (page: number) => void;
+};
+
+export type PaginationProps = PageSegmentsProps & {
+  from?: number | null;
   perPage: number;
   perPageOptions?: number[];
-  to: number | null;
-  total: number;
+  to?: number | null;
+  total?: number;
   className?: string;
-  disabled?: boolean;
-  onPageChange: (page: number) => void;
-  onPerPageChange: (perPage: number) => void;
+  onPerPageChange?: (perPage: number) => void;
 };
+
+const segmentClass =
+  "grid h-[38px] min-w-10 place-items-center px-2 text-sm font-semibold";
+const buttonClass =
+  "cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-default";
+const inactiveClass =
+  "bg-surface-primary text-content-secondary enabled:hover:bg-surface-muted enabled:hover:text-brand-700 disabled:text-content-disabled";
 
 function getPageItems(currentPage: number, lastPage: number): PaginationItem[] {
   if (lastPage <= 8) {
@@ -52,16 +67,6 @@ function getPageItems(currentPage: number, lastPage: number): PaginationItem[] {
   ];
 }
 
-function getResultsLabel(
-  from: number | null,
-  to: number | null,
-  total: number,
-) {
-  if (total === 0) return "Nenhum resultado encontrado.";
-
-  return `Mostrando ${from ?? 0} até ${to ?? 0} de ${total} resultados`;
-}
-
 export default function Pagination({
   currentPage,
   disabled = false,
@@ -72,106 +77,150 @@ export default function Pagination({
   to,
   total,
   className = "",
+  hasNextPage,
   onPageChange,
   onPerPageChange,
 }: PaginationProps) {
-  if (total <= 10) return null;
+  const options = [...new Set([...perPageOptions, perPage])].sort(
+    (a, b) => a - b,
+  );
+  const canChangePerPage = Boolean(onPerPageChange) && options.length > 1;
 
-  const safeLastPage = Math.max(lastPage, 1);
-  const safeCurrentPage = Math.min(Math.max(currentPage, 1), safeLastPage);
-  const pageItems = getPageItems(safeCurrentPage, safeLastPage);
-  const isPreviousDisabled = disabled || safeCurrentPage <= 1;
-  const isNextDisabled = disabled || safeCurrentPage >= safeLastPage;
-  const shouldShowPageButtons = safeLastPage > 1;
+  if (total === 0 || (lastPage === 1 && !canChangePerPage)) {
+    return null;
+  }
 
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-wrap gap-4 border-t border-border-default bg-white px-5 py-4 md:items-center md:justify-between",
+        "@container flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-border-default bg-surface-primary px-4 py-3 sm:px-5",
         className,
       )}
     >
-      <p className="text-sm font-medium text-content-secondary">
-        {getResultsLabel(from, to, total)}
-      </p>
+      {total !== undefined && (
+        <p className="text-sm font-medium text-content-secondary">
+          Mostrando {from ?? 0} até {to ?? 0} de {total} resultados
+        </p>
+      )}
 
       <nav
         aria-label="Paginação"
-        className="flex min-w-0 max-w-full flex-wrap items-center justify-start gap-3 md:justify-end"
+        className="flex min-w-0 max-w-full flex-wrap items-center gap-3"
       >
-        <label className="flex h-10 items-center gap-2 text-sm font-medium text-content-secondary">
-          <span>Por página</span>
-          <select
-            className="h-10 cursor-pointer rounded-lg border border-border-default bg-white px-3 text-sm font-semibold text-content-secondary outline-none transition-colors hover:border-brand-600 focus:border-brand-600 disabled:cursor-default disabled:text-content-disabled"
+        <div className="flex items-center gap-2 text-sm font-medium text-content-secondary">
+          <span aria-hidden="true">Por página</span>
+          <Select
+            aria-label="Por página"
+            className="pl-3 pr-9"
+            containerClassName="w-20"
+            disabled={!canChangePerPage}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (value !== perPage) onPerPageChange?.(value);
+            }}
+            options={options.map((option) => ({
+              label: String(option),
+              value: String(option),
+            }))}
+            rightElementClassName="right-2.5"
+            value={String(perPage)}
+          />
+        </div>
+
+        {lastPage !== 1 && (
+          <PageSegments
+            currentPage={currentPage}
             disabled={disabled}
-            onChange={(event) => onPerPageChange(Number(event.target.value))}
-            value={perPage}
-          >
-            {perPageOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {shouldShowPageButtons && (
-          <div className="inline-flex max-w-full flex-wrap rounded-lg border border-border-default bg-white shadow-sm">
-            <button
-              aria-label="Página anterior"
-              className="flex h-10 min-w-10 cursor-pointer items-center justify-center text-content-secondary transition-colors hover:bg-brand-100/45 hover:text-brand-600 disabled:cursor-default disabled:bg-white disabled:text-content-disabled"
-              disabled={isPreviousDisabled}
-              onClick={() => onPageChange(safeCurrentPage - 1)}
-              type="button"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-
-            {pageItems.map((item) => {
-              if (typeof item !== "number") {
-                return (
-                  <span
-                    className="flex h-10 min-w-10 items-center justify-center border-l border-border-default px-3 text-sm font-semibold text-content-secondary"
-                    key={item}
-                  >
-                    ...
-                  </span>
-                );
-              }
-
-              const isActive = item === safeCurrentPage;
-
-              return (
-                <button
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex h-10 min-w-10 cursor-pointer items-center justify-center border-l border-border-default px-3 text-sm font-semibold transition-colors disabled:cursor-default disabled:text-content-disabled",
-                    isActive
-                      ? "bg-brand-600 text-white hover:bg-brand-600"
-                      : "bg-white text-content-secondary hover:bg-brand-100/45 hover:text-brand-600",
-                  )}
-                  disabled={disabled}
-                  key={item}
-                  onClick={() => onPageChange(item)}
-                  type="button"
-                >
-                  {item}
-                </button>
-              );
-            })}
-
-            <button
-              aria-label="Próxima página"
-              className="flex h-10 min-w-10 cursor-pointer items-center justify-center border-l border-border-default text-content-secondary transition-colors hover:bg-brand-100/45 hover:text-brand-600 disabled:cursor-default disabled:bg-white disabled:text-content-disabled"
-              disabled={isNextDisabled}
-              onClick={() => onPageChange(safeCurrentPage + 1)}
-              type="button"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
+            hasNextPage={hasNextPage}
+            lastPage={lastPage}
+            onPageChange={onPageChange}
+          />
         )}
       </nav>
+    </div>
+  );
+}
+
+export function PageSegments({
+  currentPage,
+  lastPage,
+  disabled = false,
+  hasNextPage,
+  compact = false,
+  onPageChange,
+}: PageSegmentsProps) {
+  const safeCurrentPage = Math.max(
+    1,
+    Math.min(currentPage, lastPage ?? currentPage),
+  );
+  const pageItems =
+    compact || lastPage === undefined
+      ? [safeCurrentPage]
+      : getPageItems(safeCurrentPage, lastPage);
+  const canAdvance =
+    lastPage === undefined ? hasNextPage : safeCurrentPage < lastPage;
+
+  return (
+    <div className="inline-flex max-w-full items-stretch gap-px overflow-hidden rounded-lg bg-border-default p-px">
+      <button
+        aria-label="Página anterior"
+        className={cn(segmentClass, buttonClass, inactiveClass)}
+        disabled={disabled || safeCurrentPage <= 1}
+        onClick={() => onPageChange(safeCurrentPage - 1)}
+        type="button"
+      >
+        <ChevronLeft className="size-4" />
+      </button>
+
+      {pageItems.map((item) => {
+        if (typeof item !== "number") {
+          return (
+            <span
+              aria-hidden="true"
+              className={cn(
+                segmentClass,
+                "hidden bg-surface-primary text-content-muted @min-[34rem]:grid",
+              )}
+              key={item}
+            >
+              ...
+            </span>
+          );
+        }
+
+        const isActive = item === safeCurrentPage;
+
+        return (
+          <button
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              segmentClass,
+              buttonClass,
+              isActive
+                ? "relative cursor-default bg-brand-700 text-content-inverse ring-1 ring-brand-700 focus-visible:outline-white"
+                : cn(inactiveClass, "hidden @min-[34rem]:grid"),
+            )}
+            disabled={disabled}
+            key={item}
+            onClick={() => {
+              if (!isActive) onPageChange(item);
+            }}
+            type="button"
+          >
+            {item}
+          </button>
+        );
+      })}
+
+      <button
+        aria-label="Próxima página"
+        className={cn(segmentClass, buttonClass, inactiveClass)}
+        disabled={disabled || !canAdvance}
+        onClick={() => onPageChange(safeCurrentPage + 1)}
+        type="button"
+      >
+        <ChevronRight className="size-4" />
+      </button>
     </div>
   );
 }

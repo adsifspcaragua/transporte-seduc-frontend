@@ -7,13 +7,12 @@ import {
   List,
   LockKeyhole,
   Pencil,
-  Plus,
   UsersRound,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/buttons";
-import { DateInput, Input, Select } from "@/components/form/inputs";
+import { Select } from "@/components/form/inputs";
 import type { PeriodoRecadastro } from "@/types/recadastro";
 import { cn } from "@/utils/cn";
 import {
@@ -23,40 +22,20 @@ import {
   sortPeriodos,
 } from "./recadastroPresentation";
 
-export type PeriodoFormState = {
-  ano: string;
-  semestre: string;
-  data_inicio: string;
-  data_fim: string;
-  observacoes: string;
-};
-
 type PeriodoViewMode = "grid" | "list";
 
 type RecadastroPeriodosSectionProps = {
   canWrite: boolean;
-  actionLoading: boolean;
-  editingId: number | null;
-  form: PeriodoFormState;
   periodos: PeriodoRecadastro[];
-  onCancelEdit: () => void;
   onEdit: (periodo: PeriodoRecadastro) => void;
-  onFormChange: (field: keyof PeriodoFormState, value: string) => void;
-  onSave: () => void;
   onShowMissing: (periodo: PeriodoRecadastro) => void;
   onToggle: (periodo: PeriodoRecadastro) => void;
 };
 
 export function RecadastroPeriodosSection({
   canWrite,
-  actionLoading,
-  editingId,
-  form,
   periodos,
-  onCancelEdit,
   onEdit,
-  onFormChange,
-  onSave,
   onShowMissing,
   onToggle,
 }: RecadastroPeriodosSectionProps) {
@@ -69,99 +48,6 @@ export function RecadastroPeriodosSection({
 
   return (
     <section className="@container/periodos min-w-0 space-y-5">
-      {canWrite && (
-        <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm lg:p-6">
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-050 text-brand-600">
-                <CalendarDays className="size-5" />
-              </span>
-              <div className="min-w-0 break-words">
-                <h2 className="text-lg font-bold text-brand-700">
-                  {editingId === null
-                    ? "Períodos de recadastro"
-                    : "Editar período de recadastro"}
-                </h2>
-                <p className="mt-1 text-sm text-content-muted">
-                  {editingId === null
-                    ? "Filtre os períodos existentes ou crie um novo."
-                    : "Atualize as informações do período selecionado e salve as alterações."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {editingId !== null && (
-                <Button
-                  fullWidth={false}
-                  onClick={onCancelEdit}
-                  size="sm"
-                  variant="secondary"
-                >
-                  Cancelar
-                </Button>
-              )}
-              <Button
-                fullWidth={false}
-                leftIcon={editingId === null ? <Plus /> : <Pencil />}
-                loading={actionLoading}
-                onClick={onSave}
-                size="sm"
-                variant="primary"
-              >
-                {editingId === null ? "Criar período" : "Salvar alterações"}
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 @min-[32rem]/periodos:grid-cols-2 @min-[68rem]/periodos:grid-cols-12">
-            <Input
-              containerClassName="@min-[68rem]/periodos:col-span-2"
-              label="Ano"
-              min="2000"
-              onChange={(event) => onFormChange("ano", event.target.value)}
-              type="number"
-              value={form.ano}
-            />
-            <Select
-              containerClassName="@min-[68rem]/periodos:col-span-2"
-              label="Semestre"
-              onChange={(event) => onFormChange("semestre", event.target.value)}
-              options={[
-                { label: "1º semestre", value: "1" },
-                { label: "2º semestre", value: "2" },
-              ]}
-              value={form.semestre}
-            />
-            <DateInput
-              containerClassName="@min-[68rem]/periodos:col-span-2"
-              label="Início"
-              onChange={(event) =>
-                onFormChange("data_inicio", event.target.value)
-              }
-              value={form.data_inicio}
-              variant="white"
-            />
-            <DateInput
-              containerClassName="@min-[68rem]/periodos:col-span-2"
-              label="Fim"
-              onChange={(event) => onFormChange("data_fim", event.target.value)}
-              value={form.data_fim}
-              variant="white"
-            />
-            <Input
-              containerClassName="@min-[32rem]/periodos:col-span-2 @min-[68rem]/periodos:col-span-4"
-              label="Observações"
-              onChange={(event) =>
-                onFormChange("observacoes", event.target.value)
-              }
-              placeholder="Ex.: prazo prorrogado por uma semana"
-              value={form.observacoes}
-            />
-          </div>
-        </div>
-      )}
-
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
@@ -214,7 +100,7 @@ export function RecadastroPeriodosSection({
                     className={cn(
                       "h-full w-14 rounded-none border-0 shadow-none first:border-r first:border-brand-600/20 focus-visible:-outline-offset-2 active:scale-100",
                       selected
-                        ? "bg-action-light-default text-brand-700 hover:bg-action-light-hover"
+                        ? "bg-brand-700 text-content-inverse hover:bg-brand-600"
                         : "bg-white text-content-secondary hover:bg-surface-muted",
                     )}
                     key={option.value}

@@ -1,57 +1,85 @@
+import { dashboardService } from "@/services/api/modules/dashboard";
 import { estudanteService } from "@/services/api/modules/estudante";
 import { inscricaoService } from "@/services/api/modules/inscricao";
 import { linhaService } from "@/services/api/modules/linha";
 import { recadastroService } from "@/services/api/modules/recadastro";
 import { userService } from "@/services/api/modules/user";
-import { createCachedQuery } from "@/services/api/query-cache";
+import {
+  createCachedQuery,
+  QUERY_STALE_TIME_MS,
+} from "@/services/api/query-cache";
 import type { PaginatedEstudantes } from "@/types/estudante";
 import type { SolicitacoesRecadastroParams } from "@/types/recadastro";
 
-export const linhasQuery = createCachedQuery(linhaService.list);
-export const usersQuery = createCachedQuery(userService.list);
+export const dashboardQuery = createCachedQuery(
+  dashboardService.resumo,
+  QUERY_STALE_TIME_MS,
+  ["dashboard"],
+);
+export const linhasQuery = createCachedQuery(
+  linhaService.list,
+  QUERY_STALE_TIME_MS,
+  ["linhas"],
+);
+export const usersQuery = createCachedQuery(
+  userService.list,
+  QUERY_STALE_TIME_MS,
+  ["users"],
+);
 export const studentsQuery = createCachedQuery(
-  (page: number = 1, perPage: number = 10): Promise<PaginatedEstudantes> =>
-    estudanteService.list(page, perPage),
+  (
+    page: number = 1,
+    perPage: number = 10,
+    query?: string,
+  ): Promise<PaginatedEstudantes> =>
+    query
+      ? estudanteService.list(page, perPage, "", query)
+      : estudanteService.list(page, perPage),
+  QUERY_STALE_TIME_MS,
+  ["estudantes"],
 );
 export const studentSearchQuery = createCachedQuery(
   (search: string, page: number) => estudanteService.list(page, 15, search),
+  QUERY_STALE_TIME_MS,
+  ["estudantes"],
 );
-export const studentReferenceQuery = createCachedQuery((id: string) =>
-  id ? estudanteService.detail(Number(id)) : Promise.resolve(null),
+export const studentReferenceQuery = createCachedQuery(
+  (id: string) =>
+    id ? estudanteService.detail(Number(id)) : Promise.resolve(null),
+  QUERY_STALE_TIME_MS,
+  ["estudantes"],
 );
 
-export const studentOptionsQuery = createCachedQuery(async () => {
-  const [cursos, instituicoes, linhas] = await Promise.all([
-    inscricaoService.listCursos(),
-    inscricaoService.listInstituicoes(),
-    linhasQuery.fetch().catch(() => linhasQuery.getSnapshot().data ?? []),
-  ]);
-  return { cursos, instituicoes, linhas };
-});
-
-export const solicitacoesQuery = createCachedQuery(async () => {
-  const [solicitacoes, options] = await Promise.all([
-    inscricaoService.listInscricoes(),
-    studentOptionsQuery.fetch(),
-  ]);
-  return { solicitacoes, ...options };
-});
-
-// As permissões fazem parte da chave; não solicitamos coleções sem autorização.
-export const recadastroQuery = createCachedQuery(
-  async (
-    canViewPeriodos: boolean,
-    canViewSolicitacoes: boolean,
-    filters: SolicitacoesRecadastroParams = {},
-  ) => {
-    const [periodos, solicitacoes] = await Promise.all([
-      canViewPeriodos ? recadastroService.listPeriodos() : [],
-      canViewSolicitacoes ? recadastroService.listSolicitacoes(filters) : null,
+export const studentOptionsQuery = createCachedQuery(
+  async () => {
+    const [cursos, instituicoes, linhas] = await Promise.all([
+      inscricaoService.listCursos(),
+      inscricaoService.listInstituicoes(),
+      linhasQuery.fetch().catch(() => linhasQuery.getSnapshot().data ?? []),
     ]);
-    return {
-      periodos,
-      solicitacoes: solicitacoes?.data ?? [],
-      solicitacoesMeta: solicitacoes?.meta ?? null,
-    };
+    return { cursos, instituicoes, linhas };
   },
+  QUERY_STALE_TIME_MS,
+  ["opcoes", "linhas"],
+);
+
+export const inscricoesQuery = createCachedQuery(
+  inscricaoService.listInscricoes,
+  QUERY_STALE_TIME_MS,
+  ["inscricoes"],
+);
+
+export const recadastroPeriodosQuery = createCachedQuery(
+  (enabled: boolean) =>
+    enabled ? recadastroService.listPeriodos() : Promise.resolve([]),
+  QUERY_STALE_TIME_MS,
+  ["periodos"],
+);
+export const recadastroSolicitacoesQuery = createCachedQuery(
+  (enabled: boolean, filters: SolicitacoesRecadastroParams = {}) =>
+    enabled
+      ? recadastroService.listSolicitacoes(filters)
+      : Promise.resolve(null),
+  QUERY_STALE_TIME_MS,
+  ["recadastro"],
 );

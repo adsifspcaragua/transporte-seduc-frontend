@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Button } from "@/components/buttons";
-import { TextSkeleton } from "@/components/loading";
+import { Skeleton, TextSkeleton } from "@/components/loading";
+import { FilterBar } from "@/components/ui/layout/FilterBar";
+import { SectionHeader } from "@/components/ui/layout/PageHeader";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { indicadoresTransporteQuery } from "@/services/api/modules/transporte";
 import type { TransporteFiltros } from "@/types/transporte";
@@ -16,7 +18,7 @@ import {
 const fields = [
   { key: "de", label: "De", type: "date" as const },
   { key: "ate", label: "Até", type: "date" as const },
-  { key: "linha_id", label: "ID da linha", type: "number" as const, min: 1 },
+  { key: "linha_id", label: "Linha", type: "number" as const, min: 1 },
 ];
 
 export function TransporteIndicadores() {
@@ -27,22 +29,22 @@ export function TransporteIndicadores() {
   const data = result.data;
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-brand-700">
-          Indicadores de presença
-        </h2>
-        <Button
-          size="sm"
-          variant="secondary"
-          fullWidth={false}
-          loading={result.isFetching}
-          onClick={() => void result.refresh()}
-        >
-          Atualizar
-        </Button>
-      </div>
-      <form
-        className="space-y-4 rounded-xl border border-border-subtle bg-white p-5"
+      <SectionHeader
+        title="Indicadores de presença"
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            fullWidth={false}
+            loading={result.isFetching}
+            onClick={() => void result.refresh()}
+          >
+            Atualizar
+          </Button>
+        }
+      />
+      <FilterBar
+        className="p-5"
         onSubmit={(event) => {
           event.preventDefault();
           setFilters(
@@ -53,31 +55,32 @@ export function TransporteIndicadores() {
         }}
       >
         <TransporteFields
-          key={filterReset}
+          resetKey={filterReset}
           fields={fields}
           values={values}
           onChange={(key, value) =>
             setValues((current) => ({ ...current, [key]: value }))
           }
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" fullWidth={false}>
-            Consultar indicadores
-          </Button>
-          <Button
-            size="sm"
-            fullWidth={false}
-            variant="secondary"
-            onClick={() => {
-              setValues({});
-              setFilters({});
-              setFilterReset((current) => current + 1);
-            }}
-          >
-            Limpar filtros
-          </Button>
-        </div>
-      </form>
+        >
+          <div className="flex min-h-10 flex-wrap items-center gap-2">
+            <Button type="submit" size="sm" fullWidth={false}>
+              Consultar indicadores
+            </Button>
+            <Button
+              size="sm"
+              fullWidth={false}
+              variant="secondary"
+              onClick={() => {
+                setValues({});
+                setFilters({});
+                setFilterReset((current) => current + 1);
+              }}
+            >
+              Limpar filtros
+            </Button>
+          </div>
+        </TransporteFields>
+      </FilterBar>
       {result.error ? (
         <div
           role="alert"
@@ -94,12 +97,43 @@ export function TransporteIndicadores() {
           </Button>
         </div>
       ) : null}
+      {result.isFetching && !result.isLoading && (
+        <output className="text-xs text-content-muted">
+          Atualizando indicadores…
+        </output>
+      )}
       {result.isLoading && (
-        <div className="space-y-4 rounded-xl bg-white p-5">
-          <TextSkeleton />
-          <TextSkeleton />
-          <TextSkeleton />
-        </div>
+        <section
+          aria-label="Carregando indicadores de presença"
+          aria-busy="true"
+          className="space-y-5"
+        >
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {["presencas", "manuais", "negadas", "revisoes"].map((key) => (
+              <div
+                key={key}
+                className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm"
+              >
+                <TextSkeleton lines={["70%"]} />
+                <Skeleton className="mt-2 h-8 w-16 rounded" />
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            {["linhas", "dias", "motivos", "revisoes"].map((key) => (
+              <div
+                key={key}
+                className="space-y-4 rounded-xl border border-border-subtle bg-white p-5"
+              >
+                <Skeleton className="h-5 w-1/2 rounded" />
+                <TextSkeleton lines={["80%", "70%", "90%"]} />
+              </div>
+            ))}
+          </div>
+          <div className="rounded-xl border border-border-subtle bg-white p-5">
+            <TextSkeleton lines={["30%", "80%", "80%"]} />
+          </div>
+        </section>
       )}
       {data && (
         <>

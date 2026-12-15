@@ -19,6 +19,7 @@ import {
 } from "react";
 import { cn } from "@/utils/cn";
 import Input, { type InputProps } from "./Input";
+import NumberInput from "./NumberInput";
 
 type CalendarView = "days" | "months" | "years";
 
@@ -31,6 +32,7 @@ type DateInputProps = Omit<
   maxYear?: number;
   minYear?: number;
   onChange?: ChangeEventHandler<HTMLInputElement>;
+  onInvalidDateChange?: (invalid: boolean) => void;
   value?: string;
 };
 
@@ -218,7 +220,7 @@ function isYearInRange(
   minYear: number,
   maxYear: number,
 ) {
-  if (year < minYear || year > maxYear) return false;
+  if (!Number.isInteger(year) || year < minYear || year > maxYear) return false;
 
   return doesRangeOverlap(
     new Date(year, 0, 1),
@@ -276,6 +278,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       value,
       defaultValue,
       onChange,
+      onInvalidDateChange,
       onBlur,
       onClick,
       onFocus,
@@ -288,6 +291,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       readOnly,
       name,
       id,
+      autoComplete = "off",
       variant = "white",
       calendarAlign = "left",
       ...props
@@ -295,7 +299,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     ref,
   ) => {
     const generatedId = useId();
-    const inputId = id ?? generatedId;
+    const inputId = id ?? `${name ?? "data"}-${generatedId}`;
     const calendarId = `${inputId}-calendar`;
     const containerRef = useRef<HTMLDivElement>(null);
     const calendarRef = useRef<HTMLDivElement>(null);
@@ -324,36 +328,67 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     useLayoutEffect(() => {
       const calendar = calendarRef.current;
       const container = containerRef.current;
-      if (!isOpen || !calendar || !container) return;
+      const input = container?.querySelector("input");
+      if (!isOpen || !calendar || !input) return;
+
+      const calendarElement = calendar;
+      const anchorElement = input;
+      const viewport = window.visualViewport;
+      const footer = input
+        .closest("[aria-modal='true']")
+        ?.querySelector("[data-modal-footer]");
 
       calendar.showPopover();
       function positionCalendar() {
-        if (!calendar || !container) return;
-        const anchor = container.getBoundingClientRect();
+        const anchor = anchorElement.getBoundingClientRect();
         const margin = 16;
+        const gap = 8;
+        const viewportTop = (viewport?.offsetTop ?? 0) + margin;
+        const viewportLeft = (viewport?.offsetLeft ?? 0) + margin;
+        const viewportBottom =
+          viewportTop + (viewport?.height ?? window.innerHeight) - 2 * margin;
+        const viewportRight =
+          viewportLeft + (viewport?.width ?? window.innerWidth) - 2 * margin;
+        const availableBottom = Math.min(
+          viewportBottom,
+          footer?.getBoundingClientRect().top ?? Infinity,
+        );
+        const below = Math.max(0, availableBottom - anchor.bottom - gap);
+        const aboveBottom = Math.min(anchor.top - gap, availableBottom);
+        const above = Math.max(0, aboveBottom - viewportTop);
+        const naturalHeight =
+          calendarElement.scrollHeight +
+          calendarElement.offsetHeight -
+          calendarElement.clientHeight;
+        const openAbove = below < naturalHeight && above > below;
+        calendarElement.style.maxHeight = `${openAbove ? above : below}px`;
+        calendarElement.style.maxWidth = `${viewportRight - viewportLeft}px`;
+        const { width, height } = calendarElement.getBoundingClientRect();
         const preferredLeft =
-          calendarAlign === "right"
-            ? anchor.right - calendar.offsetWidth
-            : anchor.left;
-        const top = anchor.bottom + 8;
-        calendar.style.left = `${Math.max(margin, Math.min(preferredLeft, window.innerWidth - calendar.offsetWidth - margin))}px`;
-        calendar.style.top = `${
-          top + calendar.offsetHeight <= window.innerHeight - margin
-            ? top
-            : Math.max(margin, anchor.top - calendar.offsetHeight - 8)
+          calendarAlign === "right" ? anchor.right - width : anchor.left;
+        calendarElement.style.left = `${Math.max(viewportLeft, Math.min(preferredLeft, viewportRight - width))}px`;
+        calendarElement.style.top = `${
+          openAbove
+            ? Math.max(viewportTop, aboveBottom - height)
+            : anchor.bottom + gap
         }px`;
       }
 
       positionCalendar();
       const observer = new ResizeObserver(positionCalendar);
       observer.observe(calendar);
-      observer.observe(container);
+      observer.observe(input);
+      if (footer) observer.observe(footer);
       window.addEventListener("resize", positionCalendar);
       window.addEventListener("scroll", positionCalendar, true);
+      viewport?.addEventListener("resize", positionCalendar);
+      viewport?.addEventListener("scroll", positionCalendar);
       return () => {
         observer.disconnect();
         window.removeEventListener("resize", positionCalendar);
         window.removeEventListener("scroll", positionCalendar, true);
+        viewport?.removeEventListener("resize", positionCalendar);
+        viewport?.removeEventListener("scroll", positionCalendar);
         if (calendar.matches(":popover-open")) calendar.hidePopover();
       };
     }, [isOpen, calendarAlign]);
@@ -379,20 +414,6 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     const canGoToNextMonth = isMonthInRange(
       viewDate.getFullYear(),
       viewDate.getMonth() + 1,
-      minDate,
-      maxDate,
-      effectiveMinYear,
-      effectiveMaxYear,
-    );
-    const canGoToPreviousYear = isYearInRange(
-      viewDate.getFullYear() - 1,
-      minDate,
-      maxDate,
-      effectiveMinYear,
-      effectiveMaxYear,
-    );
-    const canGoToNextYear = isYearInRange(
-      viewDate.getFullYear() + 1,
       minDate,
       maxDate,
       effectiveMinYear,
@@ -451,6 +472,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     }
 
     function emitChange(nextValue: string) {
+      onInvalidDateChange?.(false);
       if (!isControlled) {
         setCommittedValue(nextValue);
       }
@@ -498,9 +520,23 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       }
 
       if (nextDisplayValue.length === 10 && nextDate) {
+        if (
+          !isDateInRange(
+            nextDate,
+            minDate,
+            maxDate,
+            effectiveMinYear,
+            effectiveMaxYear,
+          )
+        ) {
+          onInvalidDateChange?.(true);
+          return;
+        }
         commitDate(nextDate);
         setIsOpen(false);
         setCalendarView("days");
+      } else {
+        onInvalidDateChange?.(true);
       }
     }
 
@@ -524,7 +560,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
         return;
       }
 
-      setDisplayValue(formatDateValue(storedValue));
+      if (!onInvalidDateChange) setDisplayValue(formatDateValue(storedValue));
     }
 
     function handleClick(event: MouseEvent<HTMLInputElement>) {
@@ -548,16 +584,22 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
 
       if (event.defaultPrevented) return;
 
-      if (event.key === "Escape") {
-        setIsOpen(false);
-        setCalendarView("days");
-        return;
-      }
+      handleCalendarEscape(event);
 
       if (event.key === "ArrowDown") {
         event.preventDefault();
         openCalendar();
       }
+    }
+
+    function handleCalendarEscape(event: KeyboardEvent<HTMLElement>) {
+      if (event.key !== "Escape" || !isOpen || event.defaultPrevented) return;
+      event.preventDefault();
+      containerRef.current
+        ?.querySelector("input")
+        ?.focus({ preventScroll: true });
+      setIsOpen(false);
+      setCalendarView("days");
     }
 
     function changeMonth(monthOffset: number) {
@@ -566,17 +608,6 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           new Date(
             currentViewDate.getFullYear(),
             currentViewDate.getMonth() + monthOffset,
-            1,
-          ),
-      );
-    }
-
-    function changeYear(yearOffset: number) {
-      setViewDate(
-        (currentViewDate) =>
-          new Date(
-            currentViewDate.getFullYear() + yearOffset,
-            currentViewDate.getMonth(),
             1,
           ),
       );
@@ -674,15 +705,22 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       if (calendarView === "months") {
         return (
           <>
-            <button
-              type="button"
-              aria-label="Ano anterior"
-              disabled={!canGoToPreviousYear}
-              onClick={() => changeYear(-1)}
-              className="flex size-9 items-center justify-center rounded-full text-brand-600 transition-colors hover:bg-brand-100/55 disabled:cursor-default disabled:text-content-disabled disabled:hover:bg-transparent"
-            >
-              <ChevronLeft className="size-6" />
-            </button>
+            <NumberInput
+              aria-label="Ano do calendário"
+              compact
+              containerClassName="max-w-28"
+              defaultValue={viewDate.getFullYear()}
+              integer
+              min={Math.max(
+                effectiveMinYear,
+                minDate?.getFullYear() ?? -Infinity,
+              )}
+              max={Math.min(
+                effectiveMaxYear,
+                maxDate?.getFullYear() ?? Infinity,
+              )}
+              onChange={(event) => handleYearSelect(Number(event.target.value))}
+            />
 
             <button
               type="button"
@@ -692,17 +730,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
               }}
               className="rounded-full px-4 py-2 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-100/55"
             >
-              {viewDate.getFullYear()}
-            </button>
-
-            <button
-              type="button"
-              aria-label="Proximo ano"
-              disabled={!canGoToNextYear}
-              onClick={() => changeYear(1)}
-              className="flex size-9 items-center justify-center rounded-full text-brand-600 transition-colors hover:bg-brand-100/55 disabled:cursor-default disabled:text-content-disabled disabled:hover:bg-transparent"
-            >
-              <ChevronRight className="size-6" />
+              Escolher ano
             </button>
           </>
         );
@@ -877,7 +905,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     return (
       <div
         ref={containerRef}
-        className={cn("relative min-w-0 w-full", containerClassName)}
+        className={cn("relative min-w-0 w-full max-w-40", containerClassName)}
       >
         <Input
           ref={ref}
@@ -891,7 +919,7 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           readOnly={readOnly}
           inputMode="numeric"
           maxLength={10}
-          autoComplete="bday"
+          autoComplete={autoComplete}
           className={cn("cursor-text", className)}
           containerClassName=""
           onBlur={handleBlur}
@@ -914,7 +942,12 @@ const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
             id={calendarId}
             role="dialog"
             aria-label="Selecionar data"
-            onMouseDown={(event) => event.preventDefault()}
+            onKeyDown={handleCalendarEscape}
+            onMouseDown={(event) => {
+              if (!(event.target instanceof HTMLInputElement)) {
+                event.preventDefault();
+              }
+            }}
             className="fixed inset-auto z-50 m-0 max-h-[calc(100dvh-2rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-brand-100 bg-surface-primary p-3 text-brand-700 shadow-xl shadow-brand-700/15"
           >
             <div className="mb-3 flex items-center justify-between gap-3">

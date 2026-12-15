@@ -14,6 +14,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Button } from "@/components/buttons";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
+import { PerfilAvatar } from "@/components/ui/perfil/PerfilAvatar";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/utils/cn";
 import { PresencaOfflineAviso } from "./PresencaOfflineAviso";
@@ -54,6 +56,13 @@ export function PortalEstudanteLayout({ children }: { children: ReactNode }) {
           />
         </Link>
         <div className="flex min-w-0 items-center gap-3">
+          {user?.avatar_version && (
+            <PerfilAvatar
+              version={user.avatar_version}
+              fallback={<UserCircle className="size-6" />}
+              className="size-9 bg-brand-050 text-brand-700"
+            />
+          )}
           <span className="hidden max-w-48 truncate text-sm font-semibold text-brand-600 sm:block">
             {user?.name}
           </span>
@@ -69,24 +78,22 @@ export function PortalEstudanteLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-brand-600">
-              UNIBUS
-            </p>
-            <h1 className="text-xl font-bold text-brand-700">
-              Portal do Estudante
-            </h1>
-          </div>
-          {allowed && (
-            <Link
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-              href="/portal-estudante/presenca"
-            >
-              <QrCode className="size-5" />
-              Registrar presença
-            </Link>
-          )}
+        <div className="mb-5">
+          <PageHeader
+            title="Portal do Estudante"
+            description="Consulte suas viagens, registre embarques e acompanhe sua frequência."
+            actions={
+              allowed && (
+                <Link
+                  className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                  href="/portal-estudante/presenca"
+                >
+                  <QrCode className="size-5" />
+                  Registrar presença
+                </Link>
+              )
+            }
+          />
         </div>
         {allowed ? (
           <>
@@ -99,7 +106,7 @@ export function PortalEstudanteLayout({ children }: { children: ReactNode }) {
                   <Link
                     aria-current={pathname === href ? "page" : undefined}
                     className={cn(
-                      "inline-flex h-11 items-center gap-2 border-b-2 border-transparent px-4 text-sm font-semibold text-content-secondary hover:bg-surface-muted",
+                      "inline-flex h-10 items-center gap-2 border-b-2 border-transparent px-4 text-sm font-semibold text-content-secondary hover:bg-surface-muted",
                       pathname === href &&
                         "border-brand-600 bg-brand-600/5 text-brand-600",
                     )}

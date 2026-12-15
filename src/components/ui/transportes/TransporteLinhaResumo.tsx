@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/buttons";
+import { Skeleton, TextSkeleton } from "@/components/loading";
 import type { Linha } from "@/types/inscricao";
 import type {
   TransportePeriod,
@@ -22,6 +23,7 @@ export function TransporteLinhaResumo({
   detailed?: boolean;
   onCorrect?: (step: number) => void;
 }) {
+  const loading = Object.values(snapshot).some((read) => read.isLoading);
   const summary = summarizeLinha(linha, snapshot, period);
   const vehiclesKnown = !!snapshot.atribuicoes.data && !!snapshot.veiculos.data;
   const names = [
@@ -34,11 +36,13 @@ export function TransporteLinhaResumo({
       summary.viagens.map((t) => t.veiculo?.identificacao).filter(Boolean),
     ),
   ];
-  const status = summary.unavailable.length
-    ? "Conferência incompleta"
-    : summary.issues.length
-      ? "Com pendências identificadas"
-      : "Sem pendências identificadas nas consultas";
+  const status = loading
+    ? "Conferindo informações operacionais"
+    : summary.unavailable.length
+      ? "Conferência incompleta"
+      : summary.issues.length
+        ? "Com pendências identificadas"
+        : "Sem pendências identificadas nas consultas";
   return (
     <div className="space-y-4">
       <p
@@ -59,9 +63,23 @@ export function TransporteLinhaResumo({
         <div>
           <dt className="text-content-muted">Veículos alocados no período</dt>
           <dd>
-            {vehiclesKnown
-              ? names.join(", ") || "Nenhum veículo ativo alocado"
-              : "Não foi possível conferir"}
+            <Skeleton
+              loading={
+                !vehiclesKnown &&
+                Boolean(
+                  snapshot.veiculos.isLoading || snapshot.atribuicoes.isLoading,
+                )
+              }
+              fallback={
+                <output aria-label="Carregando veículos">
+                  <TextSkeleton lines={["70%"]} />
+                </output>
+              }
+            >
+              {vehiclesKnown
+                ? names.join(", ") || "Nenhum veículo ativo alocado"
+                : "Não foi possível conferir"}
+            </Skeleton>
           </dd>
           {tripVehicles.length > 0 && (
             <dd className="text-xs text-content-muted">
@@ -73,16 +91,36 @@ export function TransporteLinhaResumo({
         <div>
           <dt className="text-content-muted">Pontos ativos: ida / volta</dt>
           <dd>
-            {summary.points.Ida ?? "Não conferido"} /{" "}
-            {summary.points.Volta ?? "Não conferido"}
+            <Skeleton
+              loading={Boolean(
+                snapshot.pontos.isLoading || snapshot.vinculos.isLoading,
+              )}
+              fallback={
+                <output aria-label="Carregando pontos">
+                  <TextSkeleton lines={["70%"]} />
+                </output>
+              }
+            >
+              {summary.points.Ida ?? "Não conferido"} /{" "}
+              {summary.points.Volta ?? "Não conferido"}
+            </Skeleton>
           </dd>
         </div>
         <div>
           <dt className="text-content-muted">Viagens no período</dt>
           <dd>
-            {summary.trips == null
-              ? "Não foi possível conferir"
-              : `${summary.trips} cadastrada(s), ${summary.cancelled} cancelada(s)`}
+            <Skeleton
+              loading={Boolean(snapshot.viagens.isLoading)}
+              fallback={
+                <output aria-label="Carregando viagens">
+                  <TextSkeleton lines={["70%"]} />
+                </output>
+              }
+            >
+              {summary.trips == null
+                ? "Não foi possível conferir"
+                : `${summary.trips} cadastrada(s), ${summary.cancelled} cancelada(s)`}
+            </Skeleton>
           </dd>
         </div>
         <div>
@@ -90,10 +128,21 @@ export function TransporteLinhaResumo({
             Ocorrências previstas pela programação
           </dt>
           <dd>
-            {summary.expected ?? "Não foi possível conferir"}
-            {summary.missing != null
-              ? ` · ${summary.missing} ainda não gerada(s)`
-              : ""}
+            <Skeleton
+              loading={Boolean(
+                snapshot.horarios.isLoading || snapshot.dias.isLoading,
+              )}
+              fallback={
+                <output aria-label="Carregando programação">
+                  <TextSkeleton lines={["70%"]} />
+                </output>
+              }
+            >
+              {summary.expected ?? "Não foi possível conferir"}
+              {summary.missing != null
+                ? ` · ${summary.missing} ainda não gerada(s)`
+                : ""}
+            </Skeleton>
           </dd>
         </div>
       </dl>

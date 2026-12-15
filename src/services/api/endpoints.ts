@@ -2,8 +2,17 @@ export const API_ENDPOINTS = {
   AUTH: {
     CSRF_COOKIE: "/sanctum/csrf-cookie",
     LOGIN: "/login",
+    MFA_VERIFY: "/auth/mfa/verificar",
+    MFA_RESEND: "/auth/mfa/reenviar",
     LOGOUT: "/logout",
     ME: "/me",
+    ME_PASSWORD: "/me/password",
+    ME_CONTACT: (field: "email" | "telefone") => `/me/contact/${field}`,
+    ME_INSTITUTIONS: "/me/institutions",
+    ME_AVATAR: "/me/avatar",
+    ME_SESSIONS: "/me/sessions",
+    ME_SESSION: (reference: string) =>
+      `/me/sessions/${encodeURIComponent(reference)}`,
     PASSWORD_EMAIL: "/password/email",
     PASSWORD_RESET: "/password/reset",
   },

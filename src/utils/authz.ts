@@ -1,9 +1,20 @@
+import { moduleGroups } from "@/services/navigation/module-navigation";
+
 type RoutePermission = {
   prefix: string;
   permissions: string[];
 };
 
 const routePermissions: RoutePermission[] = [
+  ...Object.values(moduleGroups).flatMap(({ entries }) =>
+    entries.map(({ href, permissions }) => ({ prefix: href, permissions })),
+  ),
+  {
+    prefix: "/transportes/recursos",
+    permissions: moduleGroups.recursos.entries.flatMap(
+      (entry) => entry.permissions,
+    ),
+  },
   {
     prefix: "/transportes",
     permissions: [

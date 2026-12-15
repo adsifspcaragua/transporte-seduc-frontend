@@ -11,12 +11,13 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/buttons";
-import { Checkbox, Input, NumberInput } from "@/components/form/inputs";
-import { TextSkeleton } from "@/components/loading";
+import { Checkbox, Input, SearchInput } from "@/components/form/inputs";
 import { Modal } from "@/components/modal";
 import { DataTable, TableActionButton } from "@/components/table";
+import { FilterBar } from "@/components/ui/layout/FilterBar";
+import { PageHeader, SectionHeader } from "@/components/ui/layout/PageHeader";
 import { useAuthz } from "@/hooks/use-authz";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import {
@@ -27,6 +28,8 @@ import {
   getQuerySessionVersion,
   invalidateQueries,
 } from "@/services/api/query-cache";
+import { mutationQueryTags } from "@/services/api/query-invalidation";
+import { TRANSPORTE_ENDPOINTS } from "@/services/api/transporte-endpoints";
 import type {
   ConflitoViagem,
   QrVeiculo,
@@ -43,6 +46,7 @@ import type {
 import { TransporteDetails } from "./TransporteDetails";
 import { TransporteFields } from "./TransporteFields";
 import { TransporteQrCode } from "./TransporteQrCode";
+import { TransporteLinhasVinculadas } from "./TransporteReferenceField";
 import {
   gerarViagensFields,
   motivoFields,
@@ -107,8 +111,15 @@ const gridClasses: Record<number, string> = {
 export function TransporteResourcePanel({
   config,
   guided,
+  pageHeader,
 }: {
   config: TransporteConfig;
+  pageHeader?: {
+    title: string;
+    description: string;
+    icon?: ReactNode;
+    nav?: ReactNode;
+  };
   guided?: {
     linhaId: number;
     period: TransportePeriod;
@@ -131,8 +142,29 @@ export function TransporteResourcePanel({
   const [page, setPage] = useState(1);
   const [filterReset, setFilterReset] = useState(0);
   const [perPage, setPerPage] = useState(15);
+  const isInstitutionList = config.key === "instituicoes";
+  const availableFilters =
+    config.key === "auditoria" && !can("users.view")
+      ? config.filters.map((field) =>
+          field.key === "user_id"
+            ? { key: "user_name", label: "Nome do responsável", maxLength: 100 }
+            : field,
+        )
+      : config.filters;
+  const [institutionSearch, setInstitutionSearch] = useState("");
+  const [institutionTerm, setInstitutionTerm] = useState("");
+  useEffect(() => {
+    const term = institutionSearch.trim();
+    if (!isInstitutionList || term === institutionTerm) return;
+    const timeout = window.setTimeout(() => {
+      setInstitutionTerm(term);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [institutionSearch, institutionTerm, isInstitutionList]);
   const result = useCachedQuery(transporteQuery, config.key, {
     ...filters,
+    ...(isInstitutionList ? { search: institutionTerm } : {}),
     ...(guided
       ? {
           linha_id: guided.linhaId,
@@ -144,6 +176,14 @@ export function TransporteResourcePanel({
     page,
     per_page: perPage,
   });
+  const lastInstitutionPage = isInstitutionList
+    ? result.data?.meta?.last_page
+    : undefined;
+  useEffect(() => {
+    if (lastInstitutionPage !== undefined && page > lastInstitutionPage) {
+      setPage(lastInstitutionPage);
+    }
+  }, [lastInstitutionPage, page]);
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -153,7 +193,6 @@ export function TransporteResourcePanel({
   const [detailBusy, setDetailBusy] = useState(false);
   const [qr, setQr] = useState<QrVeiculo | null>(null);
   const [conflicts, setConflicts] = useState<ConflitoViagem[]>([]);
-  const [lookupId, setLookupId] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const [confirmedScope, setConfirmedScope] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -202,11 +241,11 @@ export function TransporteResourcePanel({
     });
   }
 
-  async function showDetails(record?: TransporteRegistro, lookup?: number) {
+  async function showDetails(record: TransporteRegistro) {
     if (!canAny(config.view)) return;
     const session = getQuerySessionVersion();
     setError("");
-    const id = lookup ?? getTransporteValue(record, "id");
+    const id = getTransporteValue(record, "id");
     if (
       !detailResources.has(config.key) ||
       (config.key === "instituicoes" && !canWrite) ||
@@ -379,8 +418,7 @@ export function TransporteResourcePanel({
         `${response.message ?? "Operação concluída."}${response.viagens_canceladas !== undefined ? ` ${response.viagens_canceladas} viagem(ns) cancelada(s).` : ""}`,
       );
       setForm(null);
-      // Cross-module mutations affect trips, assignments, indicators and audit together.
-      invalidateQueries();
+      // A escrita aceita já foi invalidada pelo interceptor.
     } catch (failure) {
       if (session !== getQuerySessionVersion()) return;
       const failureData = transporteError(failure);
@@ -410,7 +448,7 @@ export function TransporteResourcePanel({
           text: `${config.label}: resultado do envio a conferir na manutenção. Não repita o cadastro sem consultar os registros.`,
           confirmed: false,
         });
-        invalidateQueries();
+        invalidateQueries(mutationQueryTags(TRANSPORTE_ENDPOINTS[config.key]));
         await result.refresh();
       }
     } finally {
@@ -448,50 +486,79 @@ export function TransporteResourcePanel({
       key: String(getTransporteValue(record, "id") ?? `${page}-${index}`),
     }));
   const meta = result.data?.meta;
+  const pagination = meta
+    ? {
+        currentPage: meta.current_page,
+        lastPage: meta.last_page,
+        perPage: meta.per_page,
+        total: meta.total,
+        from: meta.from,
+        to: meta.to,
+      }
+    : isInstitutionList && result.data
+      ? {
+          currentPage: page,
+          perPage,
+          hasNextPage: rows.length >= perPage && !result.error,
+        }
+      : undefined;
+
+  const actions = (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        fullWidth={false}
+        loading={result.isFetching}
+        onClick={() => void result.refresh()}
+      >
+        Atualizar
+      </Button>
+      {canWrite && config.create && !uncertain && (
+        <Button
+          size="sm"
+          fullWidth={false}
+          onClick={() => open("create", `Cadastrar: ${config.label}`)}
+        >
+          Cadastrar
+        </Button>
+      )}
+      {canWrite && config.key === "viagens" && !uncertain && (
+        <Button
+          size="sm"
+          fullWidth={false}
+          onClick={() => open("generate", "Gerar viagens")}
+        >
+          Gerar viagens
+        </Button>
+      )}
+      {canWrite && config.key === "presencas" && (
+        <Button
+          size="sm"
+          fullWidth={false}
+          onClick={() => open("manual", "Registrar exceção de presença")}
+        >
+          Presença manual
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-brand-700">{config.label}</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
-            loading={result.isFetching}
-            onClick={() => void result.refresh()}
-          >
-            Atualizar
-          </Button>
-          {canWrite && config.create && !uncertain && (
-            <Button
-              size="sm"
-              fullWidth={false}
-              onClick={() => open("create", `Cadastrar: ${config.label}`)}
-            >
-              Cadastrar
-            </Button>
-          )}
-          {canWrite && config.key === "viagens" && !uncertain && (
-            <Button
-              size="sm"
-              fullWidth={false}
-              onClick={() => open("generate", "Gerar viagens")}
-            >
-              Gerar viagens
-            </Button>
-          )}
-          {canWrite && config.key === "presencas" && (
-            <Button
-              size="sm"
-              fullWidth={false}
-              onClick={() => open("manual", "Registrar exceção de presença")}
-            >
-              Presença manual
-            </Button>
-          )}
-        </div>
-      </div>
+      {pageHeader ? (
+        <>
+          <PageHeader
+            title={pageHeader.title}
+            description={pageHeader.description}
+            icon={pageHeader.icon}
+            actions={actions}
+          />
+          {pageHeader.nav}
+        </>
+      ) : (
+        <SectionHeader title={config.label} actions={actions} />
+      )}
       {config.notice && (
         <p className="rounded-lg border border-border-subtle bg-white p-4 text-sm leading-6 text-content-secondary">
           {config.notice}
@@ -536,8 +603,8 @@ export function TransporteResourcePanel({
         </div>
       )}
       {!guided && config.filters.length > 0 && (
-        <form
-          className="space-y-4 rounded-xl border border-border-subtle bg-white p-5"
+        <FilterBar
+          className="p-5"
           onSubmit={(event) => {
             event.preventDefault();
             setPage(1);
@@ -551,61 +618,49 @@ export function TransporteResourcePanel({
           }}
         >
           <TransporteFields
-            key={filterReset}
-            fields={config.filters}
-            responsaveis={(result.data?.data ?? [])
-              .map((record) => getTransporteValue(record, "user"))
-              .filter(Boolean)}
+            resetKey={filterReset}
+            fields={availableFilters}
             values={filterValues}
             onChange={(key, value) =>
               setFilterValues((current) => ({ ...current, [key]: value }))
             }
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" fullWidth={false} type="submit">
-              Filtrar
-            </Button>
-            <Button
-              size="sm"
-              fullWidth={false}
-              variant="secondary"
-              onClick={() => {
-                setFilterValues({});
-                setFilterReset((current) => current + 1);
-                setFilters({});
-                setPage(1);
-              }}
-            >
-              Limpar filtros
-            </Button>
-          </div>
-        </form>
-      )}
-      {config.key === "instituicoes" && canWrite && (
-        <form
-          className="flex flex-wrap items-end gap-3 rounded-xl border border-border-subtle bg-white p-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (Number.isInteger(Number(lookupId)) && Number(lookupId) > 0)
-              void showDetails(undefined, Number(lookupId));
-          }}
-        >
-          <NumberInput
-            label="ID da instituição"
-            min={1}
-            required
-            value={lookupId}
-            onChange={(event) => setLookupId(event.target.value)}
-          />
-          <Button
-            type="submit"
-            size="sm"
-            fullWidth={false}
-            loading={detailBusy}
           >
-            Consultar pelo ID
-          </Button>
-        </form>
+            <div className="flex min-h-10 flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                fullWidth={false}
+                type="submit"
+                variant="secondary"
+              >
+                Filtrar
+              </Button>
+              <Button
+                size="sm"
+                fullWidth={false}
+                variant="secondary"
+                onClick={() => {
+                  setFilterValues({});
+                  setFilterReset((current) => current + 1);
+                  setFilters({});
+                  setPage(1);
+                }}
+              >
+                Limpar filtros
+              </Button>
+            </div>
+          </TransporteFields>
+        </FilterBar>
+      )}
+      {isInstitutionList && (
+        <SearchInput
+          aria-label="Pesquisar instituição"
+          containerClassName="max-w-md"
+          maxLength={100}
+          onChange={(event) => setInstitutionSearch(event.target.value)}
+          onClear={() => setInstitutionSearch("")}
+          placeholder="Pesquisar instituição pelo nome"
+          value={institutionSearch}
+        />
       )}
       {!guided?.hideList && (
         <DataTable
@@ -614,26 +669,15 @@ export function TransporteResourcePanel({
           getRowKey={(row) => row.key}
           gridClassName={gridClassName}
           loading={result.isLoading}
-          skeleton={
-            <div className="space-y-4 p-6">
-              <TextSkeleton />
-              <TextSkeleton />
-              <TextSkeleton />
-            </div>
-          }
+          fetching={result.isFetching}
           errorMessage={
             result.error ? transporteError(result.error).message : ""
           }
           onRetry={() => void result.refresh()}
           pagination={
-            meta
+            pagination
               ? {
-                  currentPage: meta.current_page,
-                  lastPage: meta.last_page,
-                  perPage: meta.per_page,
-                  total: meta.total,
-                  from: meta.from,
-                  to: meta.to,
+                  ...pagination,
                   disabled: result.isFetching,
                   onPageChange: setPage,
                   onPerPageChange: (value) => {
@@ -652,11 +696,18 @@ export function TransporteResourcePanel({
                   <span className="block text-xs font-semibold text-content-muted md:hidden">
                     {column.label}
                   </span>
-                  {formatTransporteValue(
-                    getTransporteValue(record, column.key),
-                    column.key,
+                  {isInstitutionList && column.key === "linhas_ids" ? (
+                    <TransporteLinhasVinculadas
+                      value={getTransporteValue(record, column.key)}
+                    />
+                  ) : (
+                    formatTransporteValue(
+                      getTransporteValue(record, column.key),
+                      column.key,
+                    )
                   )}
                   {!guided &&
+                    !isInstitutionList &&
                     index === 0 &&
                     getTransporteValue(record, "id") !== undefined && (
                       <span className="mt-1 block text-xs text-content-muted">
@@ -665,13 +716,13 @@ export function TransporteResourcePanel({
                     )}
                 </div>
               ))}
-              <div className="flex flex-nowrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {!guided && (
                   <TableActionButton
                     ariaLabel="Detalhes"
                     tooltip="Detalhes"
                     icon={<Eye />}
-                    variant="secondary"
+                    variant="ghost"
                     loading={detailBusy}
                     onClick={() => void showDetails(record)}
                   />
@@ -690,7 +741,7 @@ export function TransporteResourcePanel({
                       ariaLabel="Editar"
                       tooltip="Editar"
                       icon={<Pencil />}
-                      variant="secondary"
+                      variant="ghost"
                       onClick={() =>
                         open("edit", `Editar: ${config.label}`, record)
                       }
@@ -702,7 +753,7 @@ export function TransporteResourcePanel({
                     ariaLabel="Novo QR"
                     tooltip="Novo QR"
                     icon={<QrCode />}
-                    variant="secondary"
+                    variant="ghost"
                     onClick={() =>
                       open(
                         "qr",
@@ -799,34 +850,6 @@ export function TransporteResourcePanel({
           )}
         />
       )}
-      {config.key === "instituicoes" && !meta && (
-        <nav
-          aria-label="Páginas de instituições"
-          className="flex items-center justify-end gap-3 text-sm"
-        >
-          <Button
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
-            disabled={page <= 1 || result.isFetching}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Anterior
-          </Button>
-          <span>Página {page}</span>
-          <Button
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
-            disabled={
-              rows.length < 15 || result.isFetching || Boolean(result.error)
-            }
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Próxima
-          </Button>
-        </nav>
-      )}
       <Modal
         open={form !== null}
         title={form?.title ?? "Operação"}
@@ -862,16 +885,15 @@ export function TransporteResourcePanel({
             {form.record && !guided && (
               <div className="rounded-lg bg-surface-muted p-3 text-sm">
                 <strong>
-                  Registro #{String(getTransporteValue(form.record, "id"))}
-                </strong>
-                <p>
                   {formatTransporteValue(
                     getTransporteValue(form.record, "estudante.name") ??
                       getTransporteValue(form.record, "identificacao") ??
+                      getTransporteValue(form.record, "nome") ??
                       getTransporteValue(form.record, "name") ??
-                      getTransporteValue(form.record, "linha.name"),
+                      getTransporteValue(form.record, "linha.name") ??
+                      `Registro #${String(getTransporteValue(form.record, "id"))}`,
                   )}
-                </p>
+                </strong>
                 {getTransporteValue(form.record, "revisao.motivo") ? (
                   <p className="mt-2">
                     Pedido:{" "}

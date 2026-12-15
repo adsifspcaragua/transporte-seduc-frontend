@@ -1,5 +1,5 @@
-import { TransporteSectionWorkspace } from "@/components/ui/transportes/TransporteSectionWorkspace";
+import { ModuleLanding } from "@/components/ui/layout/ModuleLayout";
 
 export default function AdministracaoPage() {
-  return <TransporteSectionWorkspace section="administracao" />;
+  return <ModuleLanding group="administracao" />;
 }

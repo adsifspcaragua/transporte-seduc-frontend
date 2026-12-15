@@ -7,7 +7,6 @@ import {
   ExternalLink,
   Eye,
   FileText,
-  Filter,
   GraduationCap,
   IdCard,
   MessageSquareText,
@@ -16,7 +15,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
-
+import { QueryFeedback } from "@/components/feedback/QueryFeedback";
 import { SearchInput } from "@/components/form/inputs";
 import { Skeleton } from "@/components/loading";
 import {
@@ -38,6 +37,8 @@ import {
   type StudentFilters,
   StudentsFilterDropdown,
 } from "@/components/ui/estudantes/StudentsFilterDropdown";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
+import { FilterBar } from "@/components/ui/layout/FilterBar";
 import { useAuthz } from "@/hooks/use-authz";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { estudanteService } from "@/services/api/modules/estudante";
@@ -676,66 +677,6 @@ function hasStudentMatchingFilters(
   );
 }
 
-function StudentsPageSkeleton() {
-  return (
-    <div aria-busy="true" aria-live="polite">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <Skeleton className="h-8 w-40 rounded-full bg-skeleton" />
-        <Skeleton className="h-10 w-10 rounded-lg bg-skeleton" />
-      </div>
-
-      <div className="mb-6 rounded-lg border border-brand-600/10 bg-white p-4 shadow-sm">
-        <div className="mb-4 flex items-center gap-2">
-          <Skeleton className="size-4 rounded bg-skeleton" />
-          <Skeleton className="h-5 w-20 rounded-full bg-skeleton" />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-12 xl:items-end">
-          <div className="min-w-0 sm:col-span-2 xl:col-span-4">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-4">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-2">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-2">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-4">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-2">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="pt-5 xl:col-start-12">
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-lg bg-white shadow-md">
-        <div className="grid gap-3 bg-brand-600 px-5 py-4 md:grid-cols-[1.35fr_1fr_0.85fr_0.6fr_0.55fr_0.7fr]">
-          {STUDENTS_TABLE_COLUMNS.map((column) => (
-            <Skeleton
-              className="h-4 w-24 rounded-full bg-white/30"
-              key={column.key}
-            />
-          ))}
-        </div>
-        <StudentsTableSkeleton />
-      </div>
-    </div>
-  );
-}
-
 function StudentsTableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div>
@@ -804,13 +745,28 @@ export function StudentsWorkspace({
     null,
   );
   const [filters, setFilters] = useState<StudentFilters>(EMPTY_STUDENT_FILTERS);
-  const [page, setPage] = useState(
-    () => studentsQuery.getLatestArgs()?.[0] ?? 1,
-  );
+  const [page, setPage] = useState(() => {
+    const cached = studentsQuery.getLatestArgs();
+    return cached?.[2] ? 1 : (cached?.[0] ?? 1);
+  });
   const [perPage, setPerPage] = useState(
     () => studentsQuery.getLatestArgs()?.[1] ?? 10,
   );
-  const studentsResult = useCachedQuery(studentsQuery, page, perPage);
+  const [query, setQuery] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  useEffect(() => {
+    const value = query.trim();
+    if (value === searchTerm) return;
+    const timeout = window.setTimeout(() => {
+      setSearchTerm(value);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [query, searchTerm]);
+  const listArgs: [number, number, string?] = searchTerm
+    ? [page, perPage, searchTerm]
+    : [page, perPage];
+  const studentsResult = useCachedQuery(studentsQuery, ...listArgs);
   const students = studentsResult.data?.data ?? [];
   const paginationMeta =
     studentsResult.data?.meta ?? DEFAULT_STUDENTS_PAGINATION_META;
@@ -819,8 +775,6 @@ export function StudentsWorkspace({
     ? getStudentsListErrorMessage(studentsResult.error)
     : "";
   const loadStudents = studentsResult.refresh;
-  const [query, setQuery] = useState("");
-  const showPageSkeleton = studentsLoading;
 
   const institutionNamesById = useMemo(
     () =>
@@ -835,30 +789,11 @@ export function StudentsWorkspace({
     [linhas],
   );
 
-  const filteredStudents = useMemo(() => {
-    const normalizedQuery = normalizeFilterText(query);
-
-    return students.filter((student) => {
-      const matchesQuery =
-        !normalizedQuery ||
-        [
-          student.name,
-          student.email,
-          student.course,
-          student.semester,
-          getStatusLabel(student.status),
-          getSituacaoLabel(student.situacao),
-          getLineLabel(student, lineNamesById),
-          getInstitutionLabel(student, institutionNamesById),
-        ]
-          .filter(Boolean)
-          .some((value) =>
-            normalizeFilterText(value ?? "").includes(normalizedQuery),
-          );
-
-      return matchesQuery && hasStudentMatchingFilters(student, filters);
-    });
-  }, [students, query, filters, institutionNamesById, lineNamesById]);
+  const filteredStudents = useMemo(
+    () =>
+      students.filter((student) => hasStudentMatchingFilters(student, filters)),
+    [students, filters],
+  );
 
   const institutionOptions = useMemo(
     () => buildInstitutionOptions(instituicoes),
@@ -910,8 +845,7 @@ export function StudentsWorkspace({
             (student) => student.id !== studentToDelete.id,
           ),
         }),
-        page,
-        perPage,
+        ...listArgs,
       );
       await loadStudents();
       setStudentToDelete(null);
@@ -943,8 +877,7 @@ export function StudentsWorkspace({
             student.id === updatedStudent.id ? updatedStudent : student,
           ),
         }),
-        page,
-        perPage,
+        ...listArgs,
       );
 
       await loadStudents();
@@ -961,15 +894,14 @@ export function StudentsWorkspace({
     setPage(1);
   }
 
-  if (showPageSkeleton) {
-    return <StudentsPageSkeleton />;
-  }
-
   return (
     <>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-brand-600">Estudantes</h1>
-        <StudentsExportDropdown />
+      <div className="mb-6">
+        <PageHeader
+          title="Estudantes"
+          description="Consulte cadastros, acompanhe a situação dos estudantes e gerencie seus vínculos com as linhas."
+          actions={<StudentsExportDropdown />}
+        />
       </div>
       {studentLinkError && (
         <p role="alert" className="mb-4 text-sm text-danger-600">
@@ -977,19 +909,25 @@ export function StudentsWorkspace({
         </p>
       )}
 
-      <section className="mb-6 rounded-lg border border-brand-600/10 bg-white p-4 shadow-sm">
-        <div className="mb-4 flex items-center gap-2 text-brand-600">
-          <Filter className="size-4" />
-          <h2 className="text-base font-bold">Filtros</h2>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-12 xl:items-end">
-          <div className="min-w-0 sm:col-span-2 xl:col-span-4">
+      <QueryFeedback
+        loading={optionsResult.isLoading}
+        error={
+          optionsResult.error
+            ? "Não foi possível carregar as opções dos filtros."
+            : undefined
+        }
+        onRetry={() => void optionsResult.refresh()}
+      />
+      <FilterBar className="mb-6">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 max-w-md flex-[2_1_20rem]">
             <span className={FILTER_LABEL_CLASS}>Buscar</span>
             <SearchInput
+              aria-label="Buscar estudantes"
+              maxLength={100}
               onClear={() => setQuery("")}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Pesquise por estudantes, cursos, instituições ou status..."
+              placeholder="Nome, curso ou instituição"
               value={query}
             />
           </div>
@@ -1007,7 +945,7 @@ export function StudentsWorkspace({
             semesterOptions={SEMESTER_FILTER_OPTIONS}
           />
         </div>
-      </section>
+      </FilterBar>
 
       <DataTable
         columns={STUDENTS_TABLE_COLUMNS}
@@ -1018,6 +956,7 @@ export function StudentsWorkspace({
         getRowKey={(student) => student.id}
         gridClassName={STUDENTS_TABLE_GRID_CLASS}
         loading={studentsLoading}
+        fetching={studentsResult.isFetching}
         onRetry={() => void loadStudents()}
         pagination={{
           currentPage: page,
@@ -1068,7 +1007,7 @@ export function StudentsWorkspace({
                 icon={<Eye />}
                 onClick={() => setSelectedStudent(student)}
                 tooltip="Visualizar estudante"
-                variant="secondary"
+                variant="ghost"
               />
               {canEdit && (
                 <TableActionButton
@@ -1076,7 +1015,7 @@ export function StudentsWorkspace({
                   icon={<Pencil />}
                   onClick={() => openEditModal(student)}
                   tooltip="Editar estudante"
-                  variant="primary"
+                  variant="ghost"
                 />
               )}
               {canDelete && (

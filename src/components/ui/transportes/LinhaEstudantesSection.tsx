@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/buttons";
 import { Input } from "@/components/form/inputs";
 import { TextSkeleton } from "@/components/loading";
+import { Pagination } from "@/components/pagination";
 import { formatLastPresence } from "@/components/ui/linhas/linhaPresentation";
 import { useAuthz } from "@/hooks/use-authz";
 import { linhaService } from "@/services/api/modules/linha";
@@ -16,6 +16,7 @@ import { transporteConfigs } from "./transporteConfig";
 export function LinhaEstudantesSection({ linha }: { linha: Linha }) {
   const { can } = useAuthz();
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(15);
   const [search, setSearch] = useState("");
   const [data, setData] = useState<PaginatedLinhaEstudantes | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,7 +25,7 @@ export function LinhaEstudantesSection({ linha }: { linha: Linha }) {
     if (!can("estudantes.view")) return;
     let active = true;
     linhaService
-      .listEstudantes(linha.id, page, 15)
+      .listEstudantes(linha.id, page, perPage)
       .then((result) => {
         if (active) {
           setData(result);
@@ -40,7 +41,7 @@ export function LinhaEstudantesSection({ linha }: { linha: Linha }) {
     return () => {
       active = false;
     };
-  }, [can, linha.id, page]);
+  }, [can, linha.id, page, perPage]);
   if (!can("estudantes.view"))
     return <p role="alert">Seu perfil não permite consultar estudantes.</p>;
   const students =
@@ -59,6 +60,7 @@ export function LinhaEstudantesSection({ linha }: { linha: Linha }) {
         {linha.max_capacity ?? "Não informada"} lugares.
       </p>
       <Input
+        containerClassName="max-w-sm"
         label="Pesquisar nesta página"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
@@ -108,36 +110,24 @@ export function LinhaEstudantesSection({ linha }: { linha: Linha }) {
             </p>
           )}
           {data && (
-            <div className="flex items-center gap-3 text-sm">
-              <Button
-                size="sm"
-                variant="secondary"
-                fullWidth={false}
-                disabled={page <= 1}
-                onClick={() => {
-                  setLoading(true);
-                  setPage(page - 1);
-                }}
-              >
-                Anterior
-              </Button>
-              <span>
-                Página {page} de {data.meta.last_page} · {data.meta.total}{" "}
-                estudantes
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                fullWidth={false}
-                disabled={page >= data.meta.last_page}
-                onClick={() => {
-                  setLoading(true);
-                  setPage(page + 1);
-                }}
-              >
-                Próxima
-              </Button>
-            </div>
+            <Pagination
+              className="rounded-xl border"
+              currentPage={data.meta.current_page}
+              from={data.meta.from}
+              lastPage={data.meta.last_page}
+              perPage={data.meta.per_page}
+              to={data.meta.to}
+              total={data.meta.total}
+              onPageChange={(next) => {
+                setLoading(true);
+                setPage(next);
+              }}
+              onPerPageChange={(size) => {
+                setLoading(true);
+                setPage(1);
+                setPerPage(size);
+              }}
+            />
           )}
         </div>
       )}

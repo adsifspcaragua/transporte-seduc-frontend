@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { AppLoadingScreen } from "@/components/loading";
 import { useAuthStore } from "@/contexts/auth-store";
 import { authService } from "@/services/api/modules/auth";
@@ -10,7 +10,9 @@ import {
   accountHome,
   isPortalPath,
   isStudentAccount,
+  loginPath,
   PENDING_PRESENCE_QR_KEY,
+  studentLoginPath,
 } from "@/services/navigation/account-navigation";
 import {
   contaLembrada,
@@ -18,17 +20,14 @@ import {
   semConexao,
 } from "@/services/offline-session";
 
-const guestOnlyRoutes = [
-  "/login",
+const loginRoutes = ["/login", "/area-estudante"];
+const publicRoutes = [
   "/recuperar-senha",
   "/redefinir-senha",
   "/reset-password",
-];
-const publicRoutes = [
   "/area-aluno",
   "/recadastro",
   "/registro",
-  ...guestOnlyRoutes,
 ];
 
 type AuthProviderProps = {
@@ -44,22 +43,17 @@ export default function AuthProvider({ children }: AuthProviderProps) {
   const clearAuth = useAuthStore((state) => state.clearAuth);
   const setUser = useAuthStore((state) => state.setUser);
 
-  const isPublicRoute = useMemo(
-    () => publicRoutes.includes(pathname),
-    [pathname],
-  );
-  const isGuestOnlyRoute = useMemo(
-    () => guestOnlyRoutes.includes(pathname),
-    [pathname],
-  );
+  const isPublicRoute = publicRoutes.includes(pathname);
+  const isLoginRoute = loginRoutes.includes(pathname);
+  const isStudentRoute = isPortalPath(pathname);
+  const isProtectedRoute = !isPublicRoute && !isLoginRoute;
+  const wrongPortal =
+    status === "authenticated" &&
+    isProtectedRoute &&
+    isStudentAccount(user) !== isStudentRoute;
 
   useEffect(() => {
-    if (status !== "unknown") return;
-
-    if (isPublicRoute) {
-      clearAuth();
-      return;
-    }
+    if (status !== "unknown" || isPublicRoute) return;
 
     let isActive = true;
 
@@ -68,6 +62,11 @@ export default function AuthProvider({ children }: AuthProviderProps) {
         const me = await authService.me();
 
         if (!isActive) return;
+
+        if (me.portal === null) {
+          clearAuth();
+          return;
+        }
 
         lembrarConta(me);
         setUser(me);
@@ -97,7 +96,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     if (status === "unknown") return;
 
-    if (!isPublicRoute && status === "guest") {
+    if (isProtectedRoute && status === "guest") {
       if (pathname === "/presenca/scan") {
         const token = new URL(window.location.href).searchParams.get("t");
         if (token && /^[A-Za-z0-9_-]{20,128}$/.test(token)) {
@@ -105,44 +104,41 @@ export default function AuthProvider({ children }: AuthProviderProps) {
           window.history.replaceState(window.history.state, "", pathname);
         }
       }
-      router.replace("/login");
+      router.replace(isStudentRoute ? studentLoginPath(pathname) : loginPath());
       return;
     }
 
-    if (isGuestOnlyRoute && status === "authenticated") {
+    if (isLoginRoute && status === "authenticated") {
+      const destination =
+        pathname === "/area-estudante"
+          ? new URL(window.location.href).searchParams.get("destino")
+          : null;
       router.replace(
         accountHome(
           user,
           Boolean(window.sessionStorage.getItem(PENDING_PRESENCE_QR_KEY)),
+          destination,
         ),
       );
-    } else if (
-      status === "authenticated" &&
-      isStudentAccount(user) &&
-      !isPublicRoute &&
-      !isPortalPath(pathname)
-    ) {
+    } else if (wrongPortal) {
       router.replace(accountHome(user));
     }
-  }, [status, user, pathname, isPublicRoute, isGuestOnlyRoute, router]);
-
-  if (status === "unknown") {
-    return <AppLoadingScreen />;
-  }
-
-  if (!isPublicRoute && status === "guest") {
-    return <AppLoadingScreen />;
-  }
-
-  if (isGuestOnlyRoute && status === "authenticated") {
-    return <AppLoadingScreen />;
-  }
+  }, [
+    status,
+    user,
+    pathname,
+    isLoginRoute,
+    isProtectedRoute,
+    isStudentRoute,
+    wrongPortal,
+    router,
+  ]);
 
   if (
-    status === "authenticated" &&
-    isStudentAccount(user) &&
-    !isPublicRoute &&
-    !isPortalPath(pathname)
+    (!isPublicRoute && status === "unknown") ||
+    (isProtectedRoute && status === "guest") ||
+    (isLoginRoute && status === "authenticated") ||
+    wrongPortal
   ) {
     return <AppLoadingScreen />;
   }

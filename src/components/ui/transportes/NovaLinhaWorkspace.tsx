@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { TextSkeleton } from "@/components/loading";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import { useAuthz } from "@/hooks/use-authz";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { linhasQuery } from "@/services/api/page-queries";
@@ -20,13 +21,10 @@ export function NovaLinhaWorkspace() {
       >
         ← Gestão do transporte
       </Link>
-      <header>
-        <h1 className="text-2xl font-bold text-brand-700">Nova linha</h1>
-        <p className="mt-2 text-sm text-content-muted">
-          Salve os dados básicos e prossiga nas abas da linha. Cada configuração
-          é gravada separadamente.
-        </p>
-      </header>
+      <PageHeader
+        title="Nova linha"
+        description="Salve os dados básicos e prossiga nas abas da linha. Cada configuração é gravada separadamente."
+      />
       {!can("linhas.write") || !can("linhas.view") ? (
         <p role="alert">Seu perfil não permite cadastrar linhas.</p>
       ) : result.isLoading ? (

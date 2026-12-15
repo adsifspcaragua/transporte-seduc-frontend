@@ -9,7 +9,6 @@ import {
   ExternalLink,
   Eye,
   FileText,
-  Filter,
   GraduationCap,
   IdCard,
   Undo2,
@@ -17,8 +16,8 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
-
 import { Button } from "@/components/buttons";
+import { QueryFeedback } from "@/components/feedback/QueryFeedback";
 import { SearchInput, Textarea } from "@/components/form/inputs";
 import { Skeleton } from "@/components/loading";
 import {
@@ -32,6 +31,8 @@ import {
   type DataTableColumn,
   TableActionButton,
 } from "@/components/table";
+import { FilterBar } from "@/components/ui/layout/FilterBar";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import {
   EMPTY_SOLICITATION_FILTERS,
   type SolicitationFilters,
@@ -40,7 +41,10 @@ import {
 import { useAuthz } from "@/hooks/use-authz";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { inscricaoService } from "@/services/api/modules/inscricao";
-import { solicitacoesQuery } from "@/services/api/page-queries";
+import {
+  inscricoesQuery,
+  studentOptionsQuery,
+} from "@/services/api/page-queries";
 import type {
   Curso,
   Inscricao,
@@ -81,8 +85,6 @@ const SOLICITACOES_TABLE_COLUMNS: DataTableColumn[] = [
 
 const FILTER_LABEL_CLASS =
   "mb-1.5 block text-xs font-bold text-content-secondary";
-
-const ITEMS_PER_PAGE = 10;
 
 const SEMESTER_FILTER_OPTIONS = Array.from({ length: 12 }, (_, index) => {
   const semester = String(index + 1);
@@ -346,62 +348,6 @@ function SolicitacoesTableSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
-function SolicitacoesPageSkeleton() {
-  return (
-    <div aria-busy="true" aria-live="polite">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <Skeleton className="h-8 w-40 rounded-full bg-skeleton" />
-        <Skeleton className="h-10 w-32 rounded-lg bg-skeleton" />
-      </div>
-
-      <div className="mb-6 rounded-lg border border-brand-600/10 bg-white p-4 shadow-sm">
-        <div className="mb-4 flex items-center gap-2">
-          <Skeleton className="size-4 rounded bg-skeleton" />
-          <Skeleton className="h-5 w-20 rounded-full bg-skeleton" />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-12 xl:items-end">
-          <div className="min-w-0 sm:col-span-2 xl:col-span-4">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-4">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-4">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-4">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="min-w-0 xl:col-span-2">
-            <Skeleton className="mb-1.5 h-3 w-16 rounded-full bg-skeleton" />
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-          <div className="pt-5 xl:col-start-12">
-            <Skeleton className="h-10 w-full rounded-lg bg-skeleton" />
-          </div>
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-lg bg-white shadow-md">
-        <div className="grid gap-3 bg-brand-600 px-5 py-4 md:grid-cols-[1.35fr_1fr_0.85fr_0.65fr_0.75fr]">
-          {SOLICITACOES_TABLE_COLUMNS.map((column) => (
-            <Skeleton
-              className="h-4 w-24 rounded-full bg-white/30"
-              key={column.key}
-            />
-          ))}
-        </div>
-        <SolicitacoesTableSkeleton />
-      </div>
-    </div>
-  );
-}
-
 function DetailItem({
   className,
   label,
@@ -562,14 +508,15 @@ const CAMPOS_CORRIGIVEIS: { campo: string; label: string }[] = [
 export function SolicitacoesWorkspace() {
   const { can } = useAuthz();
   const canAnalyze = can("inscricoes.analise");
-  const result = useCachedQuery(solicitacoesQuery);
+  const result = useCachedQuery(inscricoesQuery);
+  const optionsResult = useCachedQuery(studentOptionsQuery);
   const loading = result.isLoading;
   const loadSolicitacoes = result.refresh;
   const [actionLoading, setActionLoading] = useState(false);
-  const solicitacoes = result.data?.solicitacoes ?? [];
-  const cursos = result.data?.cursos ?? [];
-  const instituicoes = result.data?.instituicoes ?? [];
-  const linhas = result.data?.linhas ?? [];
+  const solicitacoes = result.data ?? [];
+  const cursos = optionsResult.data?.cursos ?? [];
+  const instituicoes = optionsResult.data?.instituicoes ?? [];
+  const linhas = optionsResult.data?.linhas ?? [];
   const error = result.error
     ? getErrorMessage(
         result.error,
@@ -582,6 +529,7 @@ export function SolicitacoesWorkspace() {
     EMPTY_SOLICITATION_FILTERS,
   );
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
   const [selectedSolicitacao, setSelectedSolicitacao] =
     useState<EnrichedInscricao | null>(null);
   const [approveTarget, setApproveTarget] = useState<EnrichedInscricao | null>(
@@ -600,7 +548,6 @@ export function SolicitacoesWorkspace() {
   const [returnReasonError, setReturnReasonError] = useState("");
   const [returnDocuments, setReturnDocuments] = useState<string[]>([]);
   const [returnFields, setReturnFields] = useState<string[]>([]);
-  const showPageSkeleton = loading;
 
   const institutionNamesById = useMemo(
     () =>
@@ -718,21 +665,21 @@ export function SolicitacoesWorkspace() {
   ]);
 
   const paginatedSolicitacoes = useMemo(() => {
-    const startIndex = (page - 1) * ITEMS_PER_PAGE;
+    const startIndex = (page - 1) * perPage;
 
-    return filteredSolicitacoes.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  }, [filteredSolicitacoes, page]);
+    return filteredSolicitacoes.slice(startIndex, startIndex + perPage);
+  }, [filteredSolicitacoes, page, perPage]);
 
   const lastPage = Math.max(
     1,
-    Math.ceil(filteredSolicitacoes.length / ITEMS_PER_PAGE),
+    Math.ceil(filteredSolicitacoes.length / perPage),
   );
   const paginationFrom =
-    filteredSolicitacoes.length === 0 ? null : (page - 1) * ITEMS_PER_PAGE + 1;
+    filteredSolicitacoes.length === 0 ? null : (page - 1) * perPage + 1;
   const paginationTo =
     filteredSolicitacoes.length === 0
       ? null
-      : Math.min(page * ITEMS_PER_PAGE, filteredSolicitacoes.length);
+      : Math.min(page * perPage, filteredSolicitacoes.length);
 
   function closeApproveModal() {
     if (actionLoading) return;
@@ -836,35 +783,41 @@ export function SolicitacoesWorkspace() {
     }
   }
 
-  if (showPageSkeleton) {
-    return <SolicitacoesPageSkeleton />;
-  }
-
   return (
     <>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-brand-600">Solicitações</h1>
-        <Button
-          className="h-10 px-4 text-sm"
-          fullWidth={false}
-          leftIcon={<Clock3 />}
-          onClick={() => setHistoryOpen(true)}
-          variant="primary"
-        >
-          Histórico
-        </Button>
+      <div className="mb-6">
+        <PageHeader
+          title="Solicitações"
+          description="Analise pedidos de inscrição no transporte universitário e consulte o histórico de decisões."
+          actions={
+            <Button
+              className="h-10 px-4 text-sm"
+              fullWidth={false}
+              leftIcon={<Clock3 />}
+              onClick={() => setHistoryOpen(true)}
+              variant="secondary"
+            >
+              Histórico
+            </Button>
+          }
+        />
       </div>
 
-      <section className="mb-6 rounded-lg border border-brand-600/10 bg-white p-4 shadow-sm">
-        <div className="mb-4 flex items-center gap-2 text-brand-600">
-          <Filter className="size-4" />
-          <h2 className="text-base font-bold">Filtros</h2>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-12 xl:items-end">
-          <div className="min-w-0 sm:col-span-2 xl:col-span-4">
+      <QueryFeedback
+        loading={optionsResult.isLoading}
+        error={
+          optionsResult.error
+            ? "Não foi possível carregar as opções dos filtros."
+            : undefined
+        }
+        onRetry={() => void optionsResult.refresh()}
+      />
+      <FilterBar className="mb-6">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 max-w-md flex-[2_1_20rem]">
             <span className={FILTER_LABEL_CLASS}>Buscar</span>
             <SearchInput
+              aria-label="Buscar solicitações"
               onClear={() => {
                 setQuery("");
                 setPage(1);
@@ -873,7 +826,7 @@ export function SolicitacoesWorkspace() {
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Pesquise por estudante, curso ou instituição..."
+              placeholder="Nome, curso ou instituição"
               value={query}
             />
           </div>
@@ -891,7 +844,7 @@ export function SolicitacoesWorkspace() {
             semesterOptions={SEMESTER_FILTER_OPTIONS}
           />
         </div>
-      </section>
+      </FilterBar>
 
       <DataTable
         columns={SOLICITACOES_TABLE_COLUMNS}
@@ -902,6 +855,7 @@ export function SolicitacoesWorkspace() {
         getRowKey={(solicitacao) => solicitacao.id}
         gridClassName={SOLICITACOES_TABLE_GRID_CLASS}
         loading={loading}
+        fetching={result.isFetching}
         onRetry={() => void loadSolicitacoes()}
         pagination={{
           currentPage: page,
@@ -909,8 +863,11 @@ export function SolicitacoesWorkspace() {
           from: paginationFrom,
           lastPage,
           onPageChange: setPage,
-          onPerPageChange: () => undefined,
-          perPage: ITEMS_PER_PAGE,
+          onPerPageChange: (value) => {
+            setPerPage(value);
+            setPage(1);
+          },
+          perPage,
           to: paginationTo,
           total: filteredSolicitacoes.length,
         }}
@@ -953,7 +910,7 @@ export function SolicitacoesWorkspace() {
                 icon={<Eye />}
                 onClick={() => setSelectedSolicitacao(solicitacao)}
                 tooltip="Visualizar solicitação"
-                variant="secondary"
+                variant="ghost"
               />
               {canAnalyze && (
                 <>

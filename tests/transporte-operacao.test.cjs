@@ -20,7 +20,13 @@ function load(file, overrides = {}) {
     ).outputText,
     {
       exports,
-      require: (name) => overrides[name] ?? require(name),
+      require: (name) =>
+        overrides[name] ??
+        (name === "@/services/api/page-queries"
+          ? { linhasQuery: {} }
+          : name === "@/services/api/query-invalidation"
+            ? load("src/services/api/query-invalidation.ts")
+            : require(name)),
       Date,
       Intl,
     },

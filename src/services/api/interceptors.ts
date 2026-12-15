@@ -6,10 +6,15 @@ import type {
 
 import { useAuthStore } from "@/contexts/auth-store";
 import { invalidatePendingRequests } from "@/services/api/pending-request";
-import { invalidateQueries } from "@/services/api/query-cache";
+import {
+  getQuerySessionVersion,
+  invalidateQueries,
+} from "@/services/api/query-cache";
+import { mutationQueryTags } from "@/services/api/query-invalidation";
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retryAfterCsrfRefresh?: boolean;
+  _querySessionVersion?: number;
 };
 
 type SetupInterceptorsOptions = {
@@ -25,6 +30,8 @@ export function setupInterceptors(
   { refreshCsrfCookie }: SetupInterceptorsOptions,
 ) {
   api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    (config as RetryableRequestConfig)._querySessionVersion ??=
+      getQuerySessionVersion();
     if (config.method && config.method !== "get") invalidatePendingRequests();
     config.headers.Accept = "application/json";
 
@@ -33,9 +40,15 @@ export function setupInterceptors(
 
   api.interceptors.response.use(
     (response) => {
-      if (response.config.method && response.config.method !== "get") {
+      if (
+        response.config.method &&
+        response.config.method !== "get" &&
+        (response.config as RetryableRequestConfig)._querySessionVersion ===
+          getQuerySessionVersion()
+      ) {
         invalidatePendingRequests();
-        invalidateQueries();
+        const tags = mutationQueryTags(response.config.url);
+        if (!tags || tags.length > 0) invalidateQueries(tags);
       }
       return response;
     },
@@ -45,6 +58,13 @@ export function setupInterceptors(
         | RetryableRequestConfig
         | undefined;
 
+      // Uma resposta da conta anterior não encerra nem renova a sessão atual.
+      if (
+        originalRequest &&
+        originalRequest._querySessionVersion !== getQuerySessionVersion()
+      )
+        return Promise.reject(error);
+
       if (
         status === 419 &&
         originalRequest &&
@@ -53,6 +73,8 @@ export function setupInterceptors(
       ) {
         originalRequest._retryAfterCsrfRefresh = true;
         await refreshCsrfCookie();
+        if (originalRequest._querySessionVersion !== getQuerySessionVersion())
+          return Promise.reject(error);
         return api(originalRequest);
       }
 

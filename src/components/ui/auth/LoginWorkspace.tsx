@@ -4,15 +4,29 @@ import axios from "axios";
 import { ArrowRight, LogIn } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/buttons";
-import { Checkbox, CpfInput, PasswordInput } from "@/components/form/inputs";
-import { useAuth } from "@/hooks/use-auth";
 import {
-  accountHome,
-  PENDING_PRESENCE_QR_KEY,
+  Checkbox,
+  CpfInput,
+  Input,
+  PasswordInput,
+} from "@/components/form/inputs";
+import {
+  authDescriptionClassName,
+  authInputClassName,
+  authInputLabelClassName,
+  authInputPlaceholderClassName,
+  authPrimaryButtonPresentation,
+} from "@/components/ui/auth/authPresentation";
+import { useAuth } from "@/hooks/use-auth";
+import { authService } from "@/services/api/modules/auth";
+import {
+  loginPath,
+  readAuthPortal,
+  recoveryPath,
 } from "@/services/navigation/account-navigation";
+import type { AuthPortal, MfaChallenge } from "@/types/auth";
 import { cleanCpf, isValidCpf } from "@/utils/cpf";
 import { scheduleFocusFirstFieldError } from "@/utils/focus-first-field-error";
 
@@ -24,7 +38,9 @@ type LoginFormData = {
 type LoginFormErrors = {
   login?: string;
   password?: string;
+  code?: string;
   form?: string;
+  portal?: AuthPortal | null;
 };
 
 type TouchedFields = {
@@ -34,9 +50,11 @@ type TouchedFields = {
 
 type ApiErrorResponse = {
   message?: string;
+  portal?: unknown;
   errors?: {
     login?: string[];
     password?: string[];
+    codigo?: string[];
   };
 };
 
@@ -70,26 +88,21 @@ function parseRetryAfterSeconds(value?: string | null) {
   return 60;
 }
 
-function getLoginPayload(value: string) {
-  return cleanCpf(value);
-}
-
 function validateLoginField(
   value: string,
   { showRequired = false, showFormat = false }: ValidationOptions = {},
 ) {
-  const loginValue = cleanCpf(value);
-
-  if (!loginValue) {
+  const cpf = cleanCpf(value);
+  if (!cpf) {
     return showRequired ? "Este campo é obrigatório." : undefined;
   }
 
-  if (loginValue.length < 11) {
-    return showFormat ? "Informe um CPF completo." : undefined;
-  }
+  if (!showFormat) return undefined;
 
-  if (!isValidCpf(loginValue)) {
-    return showFormat ? "Informe um CPF válido." : undefined;
+  if (cpf.length < 11) return "Informe um CPF completo.";
+
+  if (!isValidCpf(cpf)) {
+    return "Informe um CPF válido.";
   }
 
   return undefined;
@@ -112,10 +125,14 @@ function validatePasswordField(
   return undefined;
 }
 
-export function LoginWorkspace() {
-  const router = useRouter();
-  const { signIn } = useAuth();
+export function LoginWorkspace({ portal }: { portal: AuthPortal }) {
+  const isStudent = portal === "estudante";
+  const rememberedLoginStorageKey = isStudent
+    ? "remembered-student-login"
+    : REMEMBERED_LOGIN_STORAGE_KEY;
+  const { signIn, verifySignIn } = useAuth();
   const formElementRef = useRef<HTMLFormElement | null>(null);
+  const codeRef = useRef<HTMLInputElement | null>(null);
   const editedFieldsRef = useRef<TouchedFields>({
     login: false,
     password: false,
@@ -127,6 +144,8 @@ export function LoginWorkspace() {
   });
 
   const [errors, setErrors] = useState<LoginFormErrors>({});
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
+  const [code, setCode] = useState("");
   const [touched, setTouched] = useState<TouchedFields>({
     login: false,
     password: false,
@@ -150,7 +169,7 @@ export function LoginWorkspace() {
 
   useEffect(() => {
     const rememberedLogin = window.localStorage.getItem(
-      REMEMBERED_LOGIN_STORAGE_KEY,
+      rememberedLoginStorageKey,
     );
 
     if (rememberedLogin) {
@@ -162,25 +181,34 @@ export function LoginWorkspace() {
     }
 
     setRememberedLoginHydrated(true);
-  }, []);
+  }, [rememberedLoginStorageKey]);
+
+  useEffect(() => {
+    if (challenge) codeRef.current?.focus();
+  }, [challenge]);
 
   useEffect(() => {
     if (!rememberedLoginHydrated) return;
 
     if (!rememberLogin) {
-      window.localStorage.removeItem(REMEMBERED_LOGIN_STORAGE_KEY);
+      window.localStorage.removeItem(rememberedLoginStorageKey);
       return;
     }
 
     const loginValue = cleanCpf(form.login);
 
     if (!loginValue) {
-      window.localStorage.removeItem(REMEMBERED_LOGIN_STORAGE_KEY);
+      window.localStorage.removeItem(rememberedLoginStorageKey);
       return;
     }
 
-    window.localStorage.setItem(REMEMBERED_LOGIN_STORAGE_KEY, loginValue);
-  }, [form.login, rememberLogin, rememberedLoginHydrated]);
+    window.localStorage.setItem(rememberedLoginStorageKey, loginValue);
+  }, [
+    form.login,
+    rememberLogin,
+    rememberedLoginHydrated,
+    rememberedLoginStorageKey,
+  ]);
 
   useEffect(() => {
     if (!loginBlockedUntil) {
@@ -229,6 +257,7 @@ export function LoginWorkspace() {
       const nextErrors = {
         ...prev,
         form: undefined,
+        portal: undefined,
       };
 
       if (fieldName === "login") {
@@ -270,7 +299,7 @@ export function LoginWorkspace() {
       setTouched((prev) => ({ ...prev, login: true }));
       setFormatValidationEnabled((prev) => ({
         ...prev,
-        login: Boolean(loginError && cleanCpf(value)),
+        login: Boolean(loginError && value.trim()),
       }));
       setErrors((prev) => ({
         ...prev,
@@ -314,7 +343,7 @@ export function LoginWorkspace() {
       password: true,
     });
     setFormatValidationEnabled({
-      login: Boolean(loginError && cleanCpf(form.login)),
+      login: Boolean(loginError && form.login.trim()),
       password: Boolean(passwordError && form.password.trim()),
     });
 
@@ -328,43 +357,58 @@ export function LoginWorkspace() {
     return !loginError && !passwordError;
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
+  async function submitLogin(resend = false) {
     if (isSubmitDisabled) return;
-    if (!validateForm()) {
+    if (!challenge && !validateForm()) {
+      scheduleFocusFirstFieldError(formElementRef.current);
+      return;
+    }
+    if (challenge && !resend && !/^\d{6}$/.test(code)) {
+      setErrors({ code: "Informe o código de 6 dígitos." });
       scheduleFocusFirstFieldError(formElementRef.current);
       return;
     }
 
     try {
       setLoading(true);
-      setErrors((prev) => ({
-        ...prev,
-        form: undefined,
-      }));
+      setErrors({});
 
-      const authenticatedUser = await signIn({
-        login: getLoginPayload(form.login),
-        password: form.password,
-      });
-
-      router.replace(
-        accountHome(
-          authenticatedUser,
-          Boolean(window.sessionStorage.getItem(PENDING_PRESENCE_QR_KEY)),
-        ),
-      );
+      if (challenge) {
+        const challengeId = challenge.data.desafio_id;
+        if (resend) {
+          setChallenge(await authService.resendMfa(challengeId));
+          setCode("");
+        } else {
+          await verifySignIn(challengeId, code);
+        }
+      } else {
+        const result = await signIn({
+          login: cleanCpf(form.login),
+          password: form.password,
+          portal,
+        });
+        if (result) {
+          setForm((current) => ({ ...current, password: "" }));
+          setChallenge(result);
+        }
+      }
     } catch (error) {
       if (axios.isAxiosError<ApiErrorResponse>(error)) {
         const apiErrors = error.response?.data?.errors;
 
-        if (apiErrors?.login?.[0] || apiErrors?.password?.[0]) {
+        if (
+          apiErrors?.login?.[0] ||
+          apiErrors?.password?.[0] ||
+          apiErrors?.codigo?.[0]
+        ) {
           setErrors((prev) => ({
             ...prev,
             login: apiErrors.login?.[0] ?? prev.login,
             password: apiErrors.password?.[0] ?? prev.password,
-            form: error.response?.data?.message,
+            code: apiErrors.codigo?.[0],
+            form: apiErrors.codigo?.[0]
+              ? undefined
+              : error.response?.data?.message,
           }));
           scheduleFocusFirstFieldError(formElementRef.current);
         } else if (error.response?.status === 401) {
@@ -390,10 +434,14 @@ export function LoginWorkspace() {
           }));
           setLoginBlockedUntil(Date.now() + retryAfter * 1000);
           setRetryAfterSeconds(retryAfter);
-        } else if (error.response?.status === 422) {
+        } else if (
+          error.response?.status === 422 ||
+          error.response?.status === 403
+        ) {
           setErrors((prev) => ({
             ...prev,
             form: error.response?.data?.message ?? "Dados inválidos.",
+            portal: readAuthPortal(error.response?.data?.portal),
           }));
         } else {
           setErrors((prev) => ({
@@ -416,8 +464,12 @@ export function LoginWorkspace() {
     <main className="flex min-h-screen w-full overflow-hidden bg-surface-muted lg:h-screen">
       <div className="relative order-2 hidden h-full w-[63%] shrink-0 bg-brand-600 lg:block">
         <Image
-          src="/login/secretaria-foto.png"
-          alt="Fachada da Secretaria de Educação de Caraguatatuba"
+          src={
+            isStudent
+              ? "/login/area-estudante.png"
+              : "/login/secretaria-foto.png"
+          }
+          alt=""
           fill
           priority
           unoptimized
@@ -432,7 +484,7 @@ export function LoginWorkspace() {
           aria-hidden="true"
         />
 
-        <div className="relative z-10 flex min-w-0 max-w-128 flex-1 flex-col justify-between gap-8 rounded-2xl bg-surface-primary p-6 text-content-primary shadow-2xl shadow-brand-800/20 sm:p-8 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto">
+        <div className="relative z-10 flex min-w-0 max-w-128 flex-1 flex-col gap-6 rounded-2xl bg-surface-primary p-6 text-content-primary shadow-2xl shadow-brand-800/20 sm:p-8 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto">
           <div className="flex w-full justify-center">
             <Image
               src="/logo_caraguatatuba.svg"
@@ -444,51 +496,94 @@ export function LoginWorkspace() {
           </div>
 
           <div className="mx-auto flex w-full max-w-112.5 flex-col gap-6">
-            <div className="flex flex-col gap-3">
-              <h1 className="text-center text-2xl font-bold text-brand-600">
-                Acesso ao sistema
+            <div className="space-y-2 text-center">
+              <h1 className="text-2xl font-bold text-brand-600">
+                {isStudent ? "Portal do estudante" : "Acesso administrativo"}
               </h1>
 
-              <span className="text-base leading-relaxed text-content-secondary sm:text-lg">
-                Gerencie e acompanhe o transporte universitário de forma simples
-                e segura.
-              </span>
+              <p className={authDescriptionClassName}>
+                {isStudent
+                  ? "Acesse sua conta e acompanhe seu transporte universitário."
+                  : "Acesse o sistema de gestão do transporte universitário."}
+              </p>
             </div>
 
             <div>
               <form
                 ref={formElementRef}
-                onSubmit={handleSubmit}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submitLogin();
+                }}
                 noValidate
                 className="flex flex-col gap-5"
               >
-                <CpfInput
-                  label="CPF"
-                  name="cpf"
-                  aria-required="true"
-                  value={form.login}
-                  onChange={handleInputChange}
-                  onBlur={handleFieldBlur}
-                  error={errors.login}
-                  autoComplete="off"
-                  variant="white"
-                  className="rounded-full bg-surface-primary"
-                  labelClassName="ml-3"
-                />
-
-                <PasswordInput
-                  label="Senha"
-                  name="password"
-                  autoComplete="current-password"
-                  aria-required="true"
-                  value={form.password}
-                  onChange={handleInputChange}
-                  onBlur={handleFieldBlur}
-                  error={errors.password}
-                  variant="white"
-                  className="rounded-full bg-surface-primary"
-                  labelClassName="ml-3"
-                />
+                {challenge ? (
+                  <>
+                    <output className="text-sm text-content-secondary">
+                      {challenge.message}
+                    </output>
+                    <Input
+                      autoComplete="one-time-code"
+                      className="rounded-full bg-surface-primary"
+                      error={errors.code}
+                      inputMode="numeric"
+                      label="Código de verificação"
+                      maxLength={6}
+                      onChange={(event) => {
+                        setCode(event.target.value.replace(/\D/g, ""));
+                        setErrors({});
+                      }}
+                      ref={codeRef}
+                      required
+                      value={code}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <CpfInput
+                      label="CPF"
+                      name="cpf"
+                      placeholder="Digite seu CPF"
+                      required
+                      value={form.login}
+                      onChange={handleInputChange}
+                      onBlur={handleFieldBlur}
+                      error={errors.login}
+                      autoComplete="username"
+                      className={`${authInputClassName} ${authInputPlaceholderClassName}`}
+                      labelClassName={authInputLabelClassName}
+                    />
+                    <PasswordInput
+                      label="Senha"
+                      name="password"
+                      autoComplete="current-password"
+                      required
+                      value={form.password}
+                      onChange={handleInputChange}
+                      onBlur={handleFieldBlur}
+                      error={errors.password}
+                      className={authInputClassName}
+                      labelClassName={authInputLabelClassName}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      <Checkbox
+                        name="rememberLogin"
+                        variant="white"
+                        label="Lembrar usuário"
+                        checked={rememberLogin}
+                        onChange={handleRememberLoginChange}
+                        labelClassName="text-sm"
+                      />
+                      <Link
+                        href={recoveryPath(portal)}
+                        className="ml-auto text-sm font-semibold text-brand-600 underline underline-offset-4"
+                      >
+                        Esqueci minha senha
+                      </Link>
+                    </div>
+                  </>
+                )}
 
                 {errors.form && (
                   <span
@@ -499,23 +594,6 @@ export function LoginWorkspace() {
                   </span>
                 )}
 
-                <div className="flex items-center justify-between gap-4">
-                  <Checkbox
-                    name="rememberLogin"
-                    variant="white"
-                    label="Lembrar usuário"
-                    checked={rememberLogin}
-                    onChange={handleRememberLoginChange}
-                    labelClassName="text-sm sm:text-base"
-                  />
-                  <Link
-                    href="/recuperar-senha"
-                    className="shrink-0 text-sm font-semibold text-brand-600 underline underline-offset-4"
-                  >
-                    Esqueci minha senha
-                  </Link>
-                </div>
-
                 {isRateLimited && (
                   <span className="text-sm font-semibold text-danger-700">
                     Muitas tentativas. Tente novamente em {retryAfterSeconds}s.
@@ -523,28 +601,84 @@ export function LoginWorkspace() {
                 )}
 
                 <Button
+                  {...authPrimaryButtonPresentation}
                   type="submit"
-                  variant="light"
-                  size="md"
                   leftIcon={<LogIn />}
                   loading={loading}
                   disabled={isRateLimited}
-                  className="rounded-full text-sm"
                 >
-                  {isRateLimited
-                    ? `Tente novamente em ${retryAfterSeconds}s`
-                    : "Entrar"}
+                  {challenge
+                    ? "Confirmar código"
+                    : isStudent
+                      ? "Entrar no portal"
+                      : "Entrar"}
                 </Button>
 
-                <Link
-                  href="/area-aluno"
-                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-action-light-default bg-action-light-default px-4 text-sm font-semibold normal-case tracking-normal text-brand-600 shadow-sm transition-all duration-200 hover:border-action-light-hover hover:bg-action-light-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 active:scale-[0.99] active:border-action-light-pressing active:bg-action-light-pressing"
-                >
-                  <span>Área do estudante</span>
-                  <ArrowRight className="size-5" />
-                </Link>
+                {challenge && (
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <Button
+                      disabled={isSubmitDisabled}
+                      fullWidth={false}
+                      onClick={() => void submitLogin(true)}
+                      variant="ghost"
+                    >
+                      Reenviar código
+                    </Button>
+                    <Button
+                      disabled={loading}
+                      fullWidth={false}
+                      onClick={() => {
+                        setChallenge(null);
+                        setCode("");
+                        setErrors({});
+                      }}
+                      variant="ghost"
+                    >
+                      Voltar à senha
+                    </Button>
+                  </div>
+                )}
               </form>
             </div>
+            {isStudent && !challenge && (
+              <section
+                className="space-y-3 text-center"
+                aria-label="Inscrição no transporte universitário"
+              >
+                <div className="flex items-center gap-3 text-xs font-semibold text-content-muted">
+                  <span className="h-px flex-1 bg-border-default" />
+                  OU
+                  <span className="h-px flex-1 bg-border-default" />
+                </div>
+                <p className="text-sm text-content-secondary">
+                  Ainda não realizou sua inscrição no transporte universitário?
+                </p>
+                <Link
+                  href="/area-aluno"
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-brand-600/20 bg-surface-primary px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-600/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                >
+                  Iniciar inscrição
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </Link>
+              </section>
+            )}
+            <p className="text-center text-sm text-content-secondary">
+              {errors.portal
+                ? ""
+                : isStudent
+                  ? "É integrante da equipe? "
+                  : "É estudante? "}
+              <Link
+                href={loginPath(
+                  errors.portal ?? (isStudent ? "administrativo" : "estudante"),
+                )}
+                className="font-semibold text-brand-600 underline underline-offset-4"
+              >
+                {isStudent
+                  ? "Acesse o portal administrativo."
+                  : "Acesse o Portal do Estudante."}
+              </Link>
+            </p>
           </div>
 
           <p className="text-center text-sm text-content-muted">

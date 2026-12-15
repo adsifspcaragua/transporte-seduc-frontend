@@ -220,7 +220,7 @@ const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(
       <fieldset
         aria-label={label}
         ref={containerRef}
-        className={cn("relative min-w-0 w-full", containerClassName)}
+        className={cn("relative min-w-0 w-full max-w-32", containerClassName)}
         onMouseDownCapture={(event) => {
           if (
             event.button === 0 &&

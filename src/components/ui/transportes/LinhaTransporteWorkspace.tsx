@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/buttons";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import { DateInput } from "@/components/form/inputs";
 import { TextSkeleton } from "@/components/loading";
 import { useAuthz } from "@/hooks/use-authz";
@@ -88,19 +89,16 @@ export function LinhaTransporteWorkspace({
         </p>
       ) : (
         <>
-          <header className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold text-brand-700">{line.name}</h1>
-              <p className="mt-1 text-sm text-content-muted">
-                {line.description || "Sem descrição"} · {line.ocupacao ?? "?"}{" "}
-                de {line.max_capacity ?? "?"} lugares ocupados
-              </p>
-            </div>
-            <LinhaDadosBasicos
-              linha={line}
-              onSaved={() => void result.refresh()}
-            />
-          </header>
+          <PageHeader
+            title={line.name}
+            description={`${line.description ? `${line.description} · ` : ""}${line.ocupacao ?? "?"} de ${line.max_capacity ?? "?"} lugares ocupados`}
+            actions={
+              <LinhaDadosBasicos
+                linha={line}
+                onSaved={() => void result.refresh()}
+              />
+            }
+          />
           <nav
             aria-label="Seções da linha"
             className="flex flex-wrap gap-2 border-b border-border-subtle pb-3"

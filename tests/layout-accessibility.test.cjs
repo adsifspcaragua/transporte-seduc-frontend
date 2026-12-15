@@ -40,6 +40,9 @@ function loadComponent(file) {
         if (name === "@/hooks/use-auth") {
           return { useAuth: () => ({ user: null, signOut: () => {} }) };
         }
+        if (name === "@/services/api/modules/profile") {
+          return { profileService: {} };
+        }
         if (!name.startsWith("@/") && !name.startsWith(".")) {
           return require(name);
         }

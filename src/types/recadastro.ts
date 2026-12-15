@@ -161,6 +161,7 @@ export type SolicitacaoRecadastro = {
 
 export type SolicitacoesRecadastroParams = {
   page?: number;
+  per_page?: number;
   busca?: string;
   status?: RecadastroStatus;
   periodo_id?: number;

@@ -13,13 +13,18 @@ import {
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
-import type { ComponentType, ReactNode } from "react";
-import { useCallback, useEffect, useState } from "react";
-
-import { DashboardSkeleton } from "@/components/ui/dashboard/DashboardSkeleton";
-import { useMinimumVisibleLoading } from "@/hooks/use-minimum-visible-loading";
-import { dashboardService } from "@/services/api/modules/dashboard";
-import type { DashboardLinha, DashboardResumo } from "@/types/dashboard";
+import type { ComponentType } from "react";
+import { Button } from "@/components/buttons";
+import {
+  dashboardHeader,
+  DashboardSkeleton,
+} from "@/components/ui/dashboard/DashboardSkeleton";
+import { PageHeader, SectionHeader } from "@/components/ui/layout/PageHeader";
+import { useAuthz } from "@/hooks/use-authz";
+import { useCachedQuery } from "@/hooks/use-cached-query";
+import { dashboardQuery } from "@/services/api/page-queries";
+import { recadastramentoModules } from "@/services/navigation/module-navigation";
+import type { DashboardLinha } from "@/types/dashboard";
 import { cn } from "@/utils/cn";
 
 type ApiError = { message?: string };
@@ -153,54 +158,30 @@ function SummaryItem({
   );
 }
 
-function PanelHeader({
-  action,
-  icon,
-  title,
-}: {
-  action: ReactNode;
-  icon: ReactNode;
-  title: string;
-}) {
-  return (
-    <div className="mb-2 flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-base font-bold text-brand-700">
-        <span className="[&>svg]:size-5">{icon}</span>
-        {title}
-      </h2>
-      {action}
-    </div>
-  );
-}
-
 export function DashboardWorkspace() {
-  const [resumo, setResumo] = useState<DashboardResumo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [erro, setErro] = useState("");
-  const showPageSkeleton = useMinimumVisibleLoading(loading);
-  const carregar = useCallback(async () => {
-    try {
-      setLoading(true);
-      setErro("");
-      setResumo(await dashboardService.resumo());
-    } catch (error) {
-      setErro(errorMessage(error));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void carregar();
-  }, [carregar]);
-  if (showPageSkeleton) return <DashboardSkeleton />;
-  if (erro || !resumo)
+  const { canAny } = useAuthz();
+  const result = useCachedQuery(dashboardQuery);
+  const resumo = result.data;
+  const erro = result.error ? errorMessage(result.error) : "";
+  if (result.isLoading) return <DashboardSkeleton />;
+  if (!resumo)
     return (
-      <main className="mx-auto max-w-7xl p-4 sm:p-6">
-        <p className="rounded-lg border border-danger-600/20 bg-danger-600/10 px-4 py-3 text-sm font-medium text-danger-600">
+      <div className="space-y-6">
+        <PageHeader {...dashboardHeader} />
+        <p
+          role="alert"
+          className="rounded-xl border border-border-subtle bg-white p-5 text-sm text-danger-600"
+        >
           {erro || "Não foi possível carregar o resumo."}
         </p>
-      </main>
+        <Button
+          fullWidth={false}
+          variant="secondary"
+          onClick={() => void result.refresh()}
+        >
+          Tentar novamente
+        </Button>
+      </div>
     );
 
   const { estudantes, inscricoes, recadastro, linhas } = resumo;
@@ -210,12 +191,23 @@ export function DashboardWorkspace() {
       ? Math.round((linhas.ocupacao_total / linhas.capacidade_total) * 100)
       : 0;
   const actionLink =
-    "rounded-lg border border-brand-600/15 bg-brand-050 px-3 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100";
+    "inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-default bg-surface-primary px-3 text-sm font-semibold text-content-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-      <section className="relative overflow-hidden rounded-xl border border-brand-600/10 bg-gradient-to-r from-white via-white to-brand-050 p-5 shadow-sm sm:p-6">
-        <div className="relative z-10 flex items-start gap-4">
+    <div className="min-w-0 space-y-6">
+      <PageHeader {...dashboardHeader} />
+      {result.isFetching && (
+        <output className="text-xs text-content-muted">
+          Atualizando indicadores…
+        </output>
+      )}
+      {erro && (
+        <p role="alert" className="text-sm text-danger-600">
+          {erro}
+        </p>
+      )}
+      <section className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-start gap-4">
           <span className="flex size-15 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 shadow-sm [&>svg]:size-8">
             <BusFront />
           </span>
@@ -234,22 +226,14 @@ export function DashboardWorkspace() {
             </p>
           </div>
         </div>
-        <BusFront
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-4 bottom-[-2.75rem] size-52 text-blue-500/10 sm:right-14 sm:size-64"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_70%_25%,rgba(255,255,255,.9),transparent_25%),linear-gradient(135deg,transparent_40%,rgba(147,197,253,.25))]"
-        />
       </section>
 
       <section>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-content-primary">
+            <h2 className="text-lg font-bold text-brand-700">
               Precisa da sua atenção
-            </h1>
+            </h2>
             <p className="mt-0.5 text-sm text-content-muted">
               Acompanhe os principais itens que necessitam de análise.
             </p>
@@ -268,7 +252,11 @@ export function DashboardWorkspace() {
             value={inscricoes.em_analise}
           />
           <AttentionTile
-            href="/recadastramento"
+            href={
+              canAny(recadastramentoModules.solicitacoes.permissions)
+                ? recadastramentoModules.solicitacoes.href
+                : "/recadastramento"
+            }
             icon={RefreshCw}
             label="Recadastros aguardando análise"
             tone="blue"
@@ -282,7 +270,11 @@ export function DashboardWorkspace() {
             value={estudantes.sem_linha}
           />
           <AttentionTile
-            href="/recadastramento"
+            href={
+              canAny(recadastramentoModules.periodos.permissions)
+                ? recadastramentoModules.periodos.href
+                : "/recadastramento"
+            }
             icon={AlertTriangle}
             label={
               periodo
@@ -297,12 +289,10 @@ export function DashboardWorkspace() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(20rem,.8fr)]">
         <section className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm sm:p-6">
-          <PanelHeader
-            action={
-              <Link
-                className={cn(actionLink, "inline-flex items-center gap-1.5")}
-                href="/transportes"
-              >
+          <SectionHeader
+            className="mb-2"
+            actions={
+              <Link className={actionLink} href="/transportes">
                 <Settings2 className="size-3.5" />
                 Gerenciar linhas
               </Link>
@@ -348,8 +338,9 @@ export function DashboardWorkspace() {
         </section>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <section className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm">
-            <PanelHeader
-              action={
+            <SectionHeader
+              className="mb-2"
+              actions={
                 <Link className={actionLink} href="/solicitacoes">
                   Ver todas
                 </Link>
@@ -375,8 +366,9 @@ export function DashboardWorkspace() {
             />
           </section>
           <section className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm">
-            <PanelHeader
-              action={
+            <SectionHeader
+              className="mb-2"
+              actions={
                 <Link className={actionLink} href="/recadastramento">
                   Detalhes
                 </Link>
@@ -413,6 +405,6 @@ export function DashboardWorkspace() {
           </section>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

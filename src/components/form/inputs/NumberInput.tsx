@@ -6,6 +6,7 @@ import {
   forwardRef,
   type PointerEvent,
   useCallback,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -29,6 +30,8 @@ export type NumberInputProps = Omit<
   min?: number;
   max?: number;
   step?: number;
+  integer?: boolean;
+  compact?: boolean;
 };
 
 const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
@@ -39,6 +42,8 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       min,
       max,
       step = 1,
+      integer = false,
+      compact = false,
       onChange,
       onKeyDown,
       onBlur,
@@ -53,7 +58,7 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
     ref,
   ) => {
     const [internalValue, setInternalValue] = useState(String(defaultValue));
-    const [internalError, setInternalError] = useState<string>();
+    const [showError, setShowError] = useState(false);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const setInputRef = useCallback(
       (element: HTMLInputElement | null) => {
@@ -66,8 +71,37 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
     const currentValue = String(value ?? internalValue);
     const numericValue =
       currentValue.trim() === "" ? NaN : Number(currentValue);
-    const increment = Number.isFinite(step) && step > 0 ? step : 1;
+    const increment =
+      Number.isFinite(step) && step > 0 && (!integer || Number.isInteger(step))
+        ? step
+        : 1;
     const inactive = disabled || readOnly;
+    const numericPattern = integer ? /^-?\d*$/ : /^-?\d*(\.\d*)?$/;
+    const controlLabel = label ?? props["aria-label"] ?? "valor";
+    const controlClassName = cn(
+      "size-8 rounded-md border-0 bg-transparent shadow-none disabled:border-0 disabled:bg-transparent",
+      compact && "size-6",
+    );
+    let validationError: string | undefined;
+    if (currentValue && !Number.isFinite(numericValue)) {
+      validationError = "Informe um número válido.";
+    } else if (
+      integer &&
+      Number.isFinite(numericValue) &&
+      !Number.isInteger(numericValue)
+    ) {
+      validationError = "Informe um número inteiro.";
+    } else if (min !== undefined && numericValue < min) {
+      validationError = `Informe um valor maior ou igual a ${min}.`;
+    } else if (max !== undefined && numericValue > max) {
+      validationError = `Informe um valor menor ou igual a ${max}.`;
+    }
+
+    useEffect(() => {
+      inputRef.current?.setCustomValidity(validationError ?? "");
+    }, [validationError]);
+
+    const fieldError = error || (showError ? validationError : undefined);
 
     function preserveInputFocus(event: PointerEvent<HTMLButtonElement>) {
       if (event.button !== 0 || inactive) return;
@@ -77,7 +111,7 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
 
     function update(nextValue: string, event?: ChangeEvent<HTMLInputElement>) {
       if (value === undefined) setInternalValue(nextValue);
-      setInternalError(undefined);
+      setShowError(false);
       if (event) {
         event.target.value = nextValue;
         onChange?.(event);
@@ -114,22 +148,24 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         name={name}
         label={label}
         type="text"
-        inputMode={Number.isInteger(increment) ? "numeric" : "decimal"}
+        inputMode={
+          integer || Number.isInteger(increment) ? "numeric" : "decimal"
+        }
         autoComplete={props.autoComplete ?? "off"}
         role="spinbutton"
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={Number.isFinite(numericValue) ? numericValue : undefined}
-        aria-invalid={Boolean(error || internalError)}
+        aria-invalid={Boolean(fieldError)}
         value={currentValue}
         disabled={disabled}
         readOnly={readOnly}
-        error={error || internalError}
-        className={cn("pr-24 tabular-nums", className)}
-        rightElementClassName="right-2"
+        error={fieldError}
+        className={cn("pr-24 tabular-nums", compact && "px-2 pr-14", className)}
+        rightElementClassName={compact ? "right-1" : "right-2"}
         onChange={(event) => {
           const nextValue = event.target.value.replace(",", ".");
-          if (/^-?\d*(\.\d*)?$/.test(nextValue)) update(nextValue, event);
+          if (numericPattern.test(nextValue)) update(nextValue, event);
         }}
         onKeyDown={(event) => {
           onKeyDown?.(event);
@@ -140,35 +176,32 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
           }
         }}
         onBlur={(event) => {
-          if (currentValue && !Number.isFinite(numericValue))
-            setInternalError("Informe um número válido.");
-          else if (min !== undefined && numericValue < min)
-            setInternalError(`Informe um valor maior ou igual a ${min}.`);
-          else if (max !== undefined && numericValue > max)
-            setInternalError(`Informe um valor menor ou igual a ${max}.`);
+          setShowError(true);
           onBlur?.(event);
         }}
         rightElement={
-          <div className="flex items-center gap-1">
+          <div className={cn("flex items-center gap-1", compact && "gap-0")}>
             <Button
-              aria-label={`Diminuir ${label ?? "valor"}`}
-              className="size-8 rounded-md border-0 bg-transparent shadow-none disabled:border-0 disabled:bg-transparent"
+              aria-label={`Diminuir ${controlLabel}`}
+              className={controlClassName}
               leftIcon={<Minus className="size-4" />}
               size="icon"
               variant="ghost"
               disabled={inactive || (min !== undefined && numericValue <= min)}
               onClick={() => adjust(-1)}
               onPointerDown={preserveInputFocus}
+              type="button"
             />
             <Button
-              aria-label={`Aumentar ${label ?? "valor"}`}
-              className="size-8 rounded-md border-0 bg-transparent shadow-none disabled:border-0 disabled:bg-transparent"
+              aria-label={`Aumentar ${controlLabel}`}
+              className={controlClassName}
               leftIcon={<Plus className="size-4" />}
               size="icon"
               variant="ghost"
               disabled={inactive || (max !== undefined && numericValue >= max)}
               onClick={() => adjust(1)}
               onPointerDown={preserveInputFocus}
+              type="button"
             />
           </div>
         }

@@ -15,11 +15,13 @@ import {
   validateLinhaForm,
 } from "@/components/ui/linhas/linhaPresentation";
 import { useAuthz } from "@/hooks/use-authz";
+import { API_ENDPOINTS } from "@/services/api/endpoints";
 import { linhaService } from "@/services/api/modules/linha";
 import {
   getQuerySessionVersion,
   invalidateQueries,
 } from "@/services/api/query-cache";
+import { mutationQueryTags } from "@/services/api/query-invalidation";
 import type { Linha } from "@/types/inscricao";
 import type {
   TransporteRead,
@@ -98,7 +100,6 @@ export function TransporteLinhaStep({
       if (session !== getQuerySessionVersion()) return;
       if (!response.data?.id || !lines.some((l) => l.id === response.data.id))
         throw Error("Resultado não confirmado");
-      invalidateQueries();
       onSelect(response.data.id);
       onSaved({
         text: `Linha ${response.data.name}: cadastro conferido no servidor.`,
@@ -117,7 +118,7 @@ export function TransporteLinhaStep({
         )
       ) {
         setUncertain(true);
-        invalidateQueries();
+        invalidateQueries(mutationQueryTags(API_ENDPOINTS.LINHAS.BASE));
         refresh();
         setError(
           "Resultado do envio não confirmado. Consulte as linhas atualizadas antes de repetir o cadastro. Novo cadastro bloqueado nesta página.",

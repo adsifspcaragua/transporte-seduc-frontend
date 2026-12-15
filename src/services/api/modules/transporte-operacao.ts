@@ -1,12 +1,47 @@
 import { linhaService } from "@/services/api/modules/linha";
 import { transporteService } from "@/services/api/modules/transporte";
-import { createCachedQuery } from "@/services/api/query-cache";
-import type { Viagem } from "@/types/transporte";
+import { linhasQuery } from "@/services/api/page-queries";
+import {
+  createCachedQuery,
+  QUERY_STALE_TIME_MS,
+} from "@/services/api/query-cache";
+import { transporteQueryTags } from "@/services/api/query-invalidation";
+import type { TransporteResources, Viagem } from "@/types/transporte";
 import type {
+  OperacaoResource,
   TransportePeriod,
   TransporteRead,
   TransporteSnapshot,
 } from "@/types/transporte-operacao";
+
+export const operacaoLinhasQuery = linhasQuery;
+
+function resourceQuery<K extends OperacaoResource>(resource: K) {
+  return createCachedQuery(
+    async (enabled: boolean, period?: TransportePeriod) => {
+      if (!enabled) return null;
+      if (resource === "viagens" && period) {
+        return readAllTrips({
+          de: shiftDate(period.de, -1),
+          ate: shiftDate(period.ate, 1),
+        }) as Promise<TransporteResources[K][]>;
+      }
+      return (await transporteService.list(resource, period)).data;
+    },
+    QUERY_STALE_TIME_MS,
+    transporteQueryTags(resource),
+  );
+}
+
+export const operacaoResources = {
+  veiculos: resourceQuery("veiculos"),
+  atribuicoes: resourceQuery("atribuicoes"),
+  horarios: resourceQuery("horarios"),
+  pontos: resourceQuery("pontos"),
+  vinculos: resourceQuery("vinculos"),
+  dias: resourceQuery("dias"),
+  viagens: resourceQuery("viagens"),
+};
 
 export async function readAllTrips(
   period: TransportePeriod,
@@ -111,4 +146,6 @@ export async function loadTransporteOperacao(
 
 export const transporteOperacaoQuery = createCachedQuery(
   loadTransporteOperacao,
+  QUERY_STALE_TIME_MS,
+  ["operacao", "linhas"],
 );

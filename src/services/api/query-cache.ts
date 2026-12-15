@@ -9,7 +9,9 @@ export type QuerySnapshot<Result> = {
   revision: number;
 };
 
-const invalidators = new Set<(clear: boolean) => void>();
+const invalidators = new Set<
+  (clear: boolean, tags?: readonly string[]) => void
+>();
 
 function sessionKey() {
   const { status, user } = useAuthStore.getState();
@@ -37,8 +39,8 @@ useAuthStore.subscribe(() => {
   for (const invalidate of invalidators) invalidate(true);
 });
 
-export function invalidateQueries() {
-  for (const invalidate of invalidators) invalidate(false);
+export function invalidateQueries(tags?: readonly string[]) {
+  for (const invalidate of invalidators) invalidate(false, tags);
 }
 
 export function queryKey(args: readonly unknown[]) {
@@ -57,8 +59,10 @@ export function queryKey(args: readonly unknown[]) {
 export function createCachedQuery<Args extends unknown[], Result>(
   request: (...args: Args) => Promise<Result>,
   staleTime = QUERY_STALE_TIME_MS,
+  tags?: readonly string[] | ((...args: Args) => readonly string[]),
 ) {
   type Entry = {
+    args: Args;
     snapshot: QuerySnapshot<Result>;
     updatedAt: number;
     pending?: Promise<Result>;
@@ -78,14 +82,25 @@ export function createCachedQuery<Args extends unknown[], Result>(
     for (const listener of listeners) listener();
   }
 
-  invalidators.add((clear) => {
+  invalidators.add((clear, affectedTags) => {
+    const affected = [...entries.values()].filter((entry) => {
+      const dependencies =
+        typeof tags === "function" ? tags(...entry.args) : tags;
+      return (
+        clear ||
+        !affectedTags ||
+        !dependencies ||
+        dependencies.some((tag) => affectedTags.includes(tag))
+      );
+    });
+    if (!clear && affected.length === 0) return;
     revision++;
     empty = { ...empty, revision };
     if (clear) {
       entries.clear();
       latestArgs = undefined;
     } else {
-      for (const entry of entries.values()) {
+      for (const entry of affected) {
         entry.updatedAt = Number.NEGATIVE_INFINITY;
         entry.pending = undefined;
         entry.snapshot = { ...entry.snapshot, isFetching: false, revision };
@@ -97,6 +112,7 @@ export function createCachedQuery<Args extends unknown[], Result>(
   function fetchData(force: boolean, ...args: Args): Promise<Result> {
     const key = queryKey(args);
     const entry = entries.get(key) ?? {
+      args,
       snapshot: empty,
       updatedAt: Number.NEGATIVE_INFINITY,
     };
@@ -111,27 +127,35 @@ export function createCachedQuery<Args extends unknown[], Result>(
       return Promise.resolve(entry.snapshot.data);
     }
 
-    const requestRevision = revision;
+    const requestRevision = entry.snapshot.revision;
     entry.snapshot = { ...entry.snapshot, error: undefined, isFetching: true };
     // Adia a execução para compartilhar inclusive requisições que falham de forma síncrona.
     const pending = Promise.resolve().then(() => request(...args));
     const result = pending.then(
       (data) => {
-        if (requestRevision === revision && entry.pending === result) {
+        if (
+          entries.get(key) === entry &&
+          requestRevision === entry.snapshot.revision &&
+          entry.pending === result
+        ) {
           entry.updatedAt = Date.now();
           entry.pending = undefined;
           entry.snapshot = {
             data,
             error: undefined,
             isFetching: false,
-            revision,
+            revision: entry.snapshot.revision,
           };
           notify();
         }
         return data;
       },
       (error: unknown) => {
-        if (requestRevision === revision && entry.pending === result) {
+        if (
+          entries.get(key) === entry &&
+          requestRevision === entry.snapshot.revision &&
+          entry.pending === result
+        ) {
           entry.pending = undefined;
           entry.snapshot = { ...entry.snapshot, error, isFetching: false };
           notify();

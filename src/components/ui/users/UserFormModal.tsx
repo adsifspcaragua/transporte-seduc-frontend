@@ -145,6 +145,7 @@ export function UserFormModal({
           variant="white"
         />
         <CpfInput
+          containerClassName="max-w-48"
           error={fieldError("cpf")}
           label="CPF"
           onChange={(event) => setField("cpf", event.target.value)}
@@ -152,6 +153,7 @@ export function UserFormModal({
           variant="white"
         />
         <Input
+          containerClassName="max-w-52"
           error={fieldError("matricula")}
           inputMode="numeric"
           label="Matrícula"
@@ -167,6 +169,7 @@ export function UserFormModal({
           variant="white"
         />
         <Select
+          containerClassName="max-w-56"
           error={fieldError("role")}
           label="Papel"
           onChange={(event) => setField("role", event.target.value)}

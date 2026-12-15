@@ -306,7 +306,7 @@ export const transporteLabels: Record<string, string> = {
   dados: "Alterações",
   antes: "Antes",
   depois: "Depois",
-  linhas_ids: "IDs das linhas",
+  linhas_ids: "Linhas vinculadas",
   viagens_alteradas: "Viagens alteradas",
   viagens_canceladas: "Viagens canceladas",
   viagens_refeitas: "Viagens refeitas",

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Input } from "@/components/form/inputs";
-import { TextSkeleton } from "@/components/loading";
+import { Button } from "@/components/buttons";
+import { SearchInput } from "@/components/form/inputs";
+import { Skeleton } from "@/components/loading";
+import { PageHeader } from "@/components/ui/layout/PageHeader";
 import { useAuthz } from "@/hooks/use-authz";
-import { useCachedQuery } from "@/hooks/use-cached-query";
-import { transporteOperacaoQuery } from "@/services/api/modules/transporte-operacao";
+import { useTransporteOperacao } from "@/hooks/use-transporte-operacao";
 import { TransporteLinhaResumo } from "./TransporteLinhaResumo";
 import { TransporteSectionNav } from "./TransporteSectionNav";
 import { operationToday } from "./transporteOperacaoPresentation";
@@ -18,7 +19,7 @@ export function TransportesWorkspace() {
     de: operationToday(),
     ate: operationToday(),
   }));
-  const result = useCachedQuery(transporteOperacaoQuery, permissions, period);
+  const result = useTransporteOperacao(permissions, period);
   const snapshot = result.data;
   const lines =
     snapshot?.linhas.data?.filter((line) =>
@@ -29,24 +30,31 @@ export function TransportesWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-brand-700">
-            Gestão do transporte
-          </h1>
-          <p className="mt-2 text-sm text-content-muted">
-            Gerencie linhas, recursos e programação.
-          </p>
-        </div>
-        {can("linhas.write") && can("linhas.view") && (
-          <Link
-            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2"
-            href="/transportes/linhas/nova"
-          >
-            Nova linha
-          </Link>
-        )}
-      </header>
+      <PageHeader
+        title="Gestão do transporte"
+        description="Gerencie linhas, recursos e programação."
+        actions={
+          <>
+            <Button
+              fullWidth={false}
+              variant="secondary"
+              size="sm"
+              loading={result.isFetching}
+              onClick={() => void result.refresh()}
+            >
+              Atualizar
+            </Button>
+            {can("linhas.write") && can("linhas.view") && (
+              <Link
+                className="inline-flex h-10 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2"
+                href="/transportes/linhas/nova"
+              >
+                Nova linha
+              </Link>
+            )}
+          </>
+        }
+      />
       <TransporteSectionNav area="gestao" />
       {can("linhas.view") ? (
         <>
@@ -81,14 +89,29 @@ export function TransportesWorkspace() {
               )}
             </div>
           )}
-          <Input
-            label="Pesquisar linha"
+          <SearchInput
+            aria-label="Pesquisar linha"
+            containerClassName="max-w-sm"
+            onClear={() => setSearch("")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Nome ou descrição"
           />
           {result.isLoading ? (
-            <TextSkeleton />
+            <section
+              aria-label="Carregando linhas"
+              className="grid gap-4 xl:grid-cols-2"
+            >
+              {["primeira", "segunda"].map((key) => (
+                <div
+                  key={key}
+                  className="space-y-4 rounded-xl border border-border-subtle bg-white p-5"
+                >
+                  <Skeleton className="h-6 w-1/2 rounded" />
+                  <Skeleton className="h-48 w-full rounded-lg" />
+                </div>
+              ))}
+            </section>
           ) : snapshot?.linhas.error ? (
             <p role="alert" className="rounded-lg bg-amber-50 p-4 text-sm">
               {snapshot.linhas.error}
@@ -110,6 +133,11 @@ export function TransportesWorkspace() {
                       {line.description || "Sem descrição"}
                     </p>
                   </div>
+                  {Object.values(snapshot).some((read) => read.isLoading) && (
+                    <output className="text-xs text-content-muted">
+                      Carregando informações operacionais…
+                    </output>
+                  )}
                   <TransporteLinhaResumo
                     linha={line}
                     snapshot={snapshot}

@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  Input,
-  NumberInput,
-  TimeInput,
-} from "@/components/form/inputs";
+import { Input, NumberInput, TimeInput } from "@/components/form/inputs";
 
 export type LinhaFormValues = {
   name: string;
@@ -45,16 +41,16 @@ export function LinhaFormFields({
         onChange={(e) => onChange("description", e.target.value)}
       />
       {!basic && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-4">
           <TimeInput
-            label="Horário de saída"
+            label="Saída"
             value={values.departure_time}
             error={errors.departure_time}
             aria-invalid={Boolean(errors.departure_time)}
             onChange={(e) => onChange("departure_time", e.target.value)}
           />
           <TimeInput
-            label="Horário de retorno"
+            label="Retorno"
             value={values.return_time}
             error={errors.return_time}
             aria-invalid={Boolean(errors.return_time)}
@@ -63,7 +59,8 @@ export function LinhaFormFields({
         </div>
       )}
       <NumberInput
-        label="Capacidade (lugares)"
+        label="Capacidade"
+        containerClassName="max-w-44"
         required
         min={1}
         value={values.max_capacity}

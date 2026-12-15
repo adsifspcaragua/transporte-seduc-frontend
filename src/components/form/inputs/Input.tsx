@@ -99,6 +99,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             id={inputId}
             required={required}
+            aria-invalid={hasError || undefined}
+            aria-describedby={error || hint ? `${inputId}-feedback` : undefined}
             placeholder=" "
             data-field-error={hasError ? "true" : undefined}
             data-input-variant={variant}
@@ -156,6 +158,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
 
         {error ? (
           <span
+            id={`${inputId}-feedback`}
             className={cn(
               "flex items-start gap-1.5 text-sm",
               variantClasses[variant].error,
@@ -167,6 +170,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           </span>
         ) : hint ? (
           <span
+            id={`${inputId}-feedback`}
             className={cn(
               "text-sm",
               variantClasses[variant].hint,

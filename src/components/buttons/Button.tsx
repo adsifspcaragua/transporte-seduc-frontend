@@ -23,6 +23,13 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize;
 };
 
+const secondaryClasses = `
+  border-border-default bg-surface-primary text-content-secondary
+  hover:border-content-muted hover:bg-surface-muted
+  active:bg-border-subtle
+  disabled:border-border-subtle disabled:bg-surface-primary disabled:text-content-disabled
+`;
+
 const variantClasses: Record<ButtonVariant, string> = {
   primary: `
     border-edit-default bg-edit-default text-content-inverse
@@ -31,20 +38,9 @@ const variantClasses: Record<ButtonVariant, string> = {
     disabled:border-edit-disabled disabled:bg-edit-disabled disabled:text-content-inverse/75
     shadow-sm
   `,
-  secondary: `
-    gap-3 border-brand-600/20 bg-surface-primary text-brand-600
-    hover:bg-brand-600/5
-    active:border-brand-600/30 active:bg-brand-600/10
-    disabled:border-brand-600/10 disabled:bg-surface-primary disabled:text-brand-600/35
-    shadow-sm
-  `,
-  neutral: `
-    border-brand-600/20 bg-surface-primary text-brand-600
-    hover:bg-brand-600/5
-    active:border-brand-600/30 active:bg-brand-600/10
-    disabled:border-brand-600/10 disabled:bg-surface-primary disabled:text-brand-600/35
-    shadow-sm
-  `,
+  secondary: secondaryClasses,
+  neutral: secondaryClasses,
+  light: secondaryClasses,
   approved: `
     border-approve-default bg-approve-default text-content-inverse
     hover:border-approve-hover hover:bg-approve-hover
@@ -59,13 +55,6 @@ const variantClasses: Record<ButtonVariant, string> = {
     disabled:border-delete-disabled disabled:bg-delete-disabled disabled:text-content-inverse/75
     shadow-sm
   `,
-  light: `
-    border-action-light-default bg-action-light-default text-brand-600
-    hover:border-action-light-hover hover:bg-action-light-hover
-    active:border-action-light-pressing active:bg-action-light-pressing
-    disabled:border-action-light-disabled disabled:bg-action-light-disabled disabled:text-brand-600/45
-    shadow-sm
-  `,
   success: `
     border-approve-default bg-approve-default text-content-inverse
     hover:border-approve-hover hover:bg-approve-hover
@@ -74,11 +63,9 @@ const variantClasses: Record<ButtonVariant, string> = {
     shadow-sm
   `,
   ghost: `
-    border-brand-600/20 bg-surface-primary text-brand-600
-    hover:bg-brand-600/5
-    active:border-brand-600/30 active:bg-brand-600/10
-    disabled:border-brand-600/10 disabled:bg-surface-primary disabled:text-brand-600/35
-    shadow-sm transition-[background-color,border-color,color] duration-200 ease-out
+    border-transparent bg-transparent text-brand-700
+    hover:bg-brand-600/5 active:bg-brand-600/10
+    disabled:bg-transparent disabled:text-content-disabled
   `,
 };
 
@@ -106,7 +93,7 @@ export default function Button({
   rightIcon,
   fullWidth = true,
   loading = false,
-  variant = "light",
+  variant = "primary",
   size = "md",
   className = "",
   disabled,
@@ -118,6 +105,7 @@ export default function Button({
   return (
     <button
       type={type}
+      aria-busy={loading || undefined}
       disabled={disabled || loading}
       className={cn(
         "inline-flex min-w-0 max-w-full items-center justify-center gap-2 rounded-lg border font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-default",
@@ -132,12 +120,16 @@ export default function Button({
       {...props}
     >
       {loading ? (
-        <span
-          className={cn(
-            "h-5 w-5 shrink-0 animate-spin rounded-full border-2",
-            spinnerClasses[variant],
-          )}
-        />
+        <>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-5 w-5 shrink-0 animate-spin rounded-full border-2",
+              spinnerClasses[variant],
+            )}
+          />
+          {children && <span className="sr-only">{children}</span>}
+        </>
       ) : (
         <>
           {leftIcon && (

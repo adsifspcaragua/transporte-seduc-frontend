@@ -22,6 +22,9 @@ const CPF_FORMAT_GUIDE = [
   { character: "_", id: "digit-10" },
   { character: "_", id: "digit-11" },
 ] as const;
+const CPF_NATIVE_GUIDE = CPF_FORMAT_GUIDE.map(
+  ({ character }) => character,
+).join("");
 
 type CpfInputProps = Omit<
   InputProps,
@@ -67,6 +70,8 @@ const CpfInput = forwardRef<HTMLInputElement, CpfInputProps>(
       label = "CPF",
       required,
       onCpfValidityChange,
+      autoComplete = "off",
+      placeholder = " ",
       className,
       formatGuideClassName,
       ...props
@@ -80,6 +85,7 @@ const CpfInput = forwardRef<HTMLInputElement, CpfInputProps>(
     const [eagerFormatting, setEagerFormatting] = useState(true);
     const [isFocused, setIsFocused] = useState(false);
     const [internalError, setInternalError] = useState<string | undefined>();
+    const hasAutocomplete = autoComplete !== "off";
 
     const formattedValue = useMemo(
       () =>
@@ -130,12 +136,15 @@ const CpfInput = forwardRef<HTMLInputElement, CpfInputProps>(
 
     function handleChange(event: ChangeEvent<HTMLInputElement>) {
       const shouldFormatEagerly = !isDeleting(event);
-      const nextFormattedValue = formatCpf(event.target.value, {
+      const input = event.currentTarget;
+      const nextFormattedValue = formatCpf(input.value, {
         eager: shouldFormatEagerly,
       });
 
       setEagerFormatting(shouldFormatEagerly);
-      event.target.value = nextFormattedValue;
+      if (input.value !== nextFormattedValue) {
+        input.value = nextFormattedValue;
+      }
 
       if (!isControlled) {
         setInternalValue(nextFormattedValue);
@@ -163,14 +172,20 @@ const CpfInput = forwardRef<HTMLInputElement, CpfInputProps>(
         type="text"
         label={label}
         required={required}
+        // O navegador troca o placeholder pela prévia nativa da sugestão.
+        placeholder={
+          hasAutocomplete && isFocused ? CPF_NATIVE_GUIDE : placeholder
+        }
         formatGuide={
-          isFocused && formattedValue.length < CPF_FORMAT_GUIDE.length
+          !hasAutocomplete &&
+          isFocused &&
+          formattedValue.length < CPF_FORMAT_GUIDE.length
             ? formatGuide
             : undefined
         }
         formatGuideClassName={cn("tabular-nums", formatGuideClassName)}
         inputMode="numeric"
-        autoComplete="off"
+        autoComplete={autoComplete}
         maxLength={14}
         value={formattedValue}
         onChange={handleChange}

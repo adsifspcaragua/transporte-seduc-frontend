@@ -80,7 +80,7 @@ export function AppSidebar({
                 aria-current={isActive ? "page" : undefined}
                 aria-label={item.label}
                 className={cn(
-                  "group relative flex min-h-11 w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-left text-[15px] font-medium transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white",
+                  "group relative flex min-h-10 w-full cursor-pointer items-center rounded-md px-3 py-2 text-left text-[15px] font-medium transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white",
                   !expanded && "justify-center px-0",
                   isActive && "bg-brand-700",
                 )}
@@ -123,7 +123,7 @@ export function AppSidebar({
             <button
               aria-label={isOpen ? "Fechar menu" : "Abrir menu"}
               aria-expanded={isOpen}
-              className="flex h-11 w-12 shrink-0 cursor-pointer items-center justify-center rounded-md text-white transition-colors duration-300 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-white transition-colors duration-300 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               onClick={onToggle}
               type="button"
             >
@@ -176,7 +176,7 @@ export function AppSidebar({
             </Link>
             <button
               aria-label="Fechar menu"
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
               onClick={onMobileClose}
               type="button"
             >

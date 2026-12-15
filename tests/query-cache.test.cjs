@@ -38,7 +38,15 @@ function setup(client) {
     modules.set(name, exports);
     vm.runInNewContext(
       source,
-      { exports, Date: { now: () => now }, require: load },
+      {
+        exports,
+        Date: class extends Date {
+          static now() {
+            return now;
+          }
+        },
+        require: load,
+      },
       { filename },
     );
     return exports;
@@ -65,6 +73,101 @@ function deferred() {
   });
   return { promise, resolve, reject };
 }
+
+test("invalidacao seletiva preserva consulta independente inclusive em voo", async () => {
+  const { createCachedQuery, invalidateQueries } = setup();
+  const pending = deferred();
+  const students = createCachedQuery(async () => "alunos", 60000, [
+    "estudantes",
+  ]);
+  const roles = createCachedQuery(() => pending.promise, 60000, ["roles"]);
+  await students.fetch();
+  const inFlight = roles.fetch();
+  const revision = roles.getSnapshot().revision;
+  invalidateQueries(["estudantes"]);
+  assert.equal(roles.getSnapshot().revision, revision);
+  assert.equal(roles.fetch(), inFlight);
+  pending.resolve(["Gestor"]);
+  await inFlight;
+  assert.equal(roles.getSnapshot().data[0], "Gestor");
+  assert.equal(students.getSnapshot().data, "alunos");
+});
+
+test("dashboard retorna do cache e periodos nao aguardam solicitacoes", async () => {
+  const list = deferred();
+  const calls = [];
+  const { load } = setup({
+    get: async (url) => {
+      calls.push(url);
+      if (url === "/reecadastro/solicitacoes") return list.promise;
+      return { data: { data: [] } };
+    },
+  });
+  const queries = load("@/services/api/page-queries");
+  await queries.dashboardQuery.fetch();
+  await queries.dashboardQuery.fetch();
+  assert.equal(calls.filter((url) => url === "/dashboard").length, 1);
+  const solicitacoes = queries.recadastroSolicitacoesQuery.fetch(true, {
+    page: 1,
+  });
+  await queries.recadastroPeriodosQuery.fetch(true);
+  assert.equal(
+    queries.recadastroPeriodosQuery.getSnapshot(true).data.length,
+    0,
+  );
+  assert.equal(
+    queries.recadastroSolicitacoesQuery.getSnapshot(true, { page: 1 })
+      .isFetching,
+    true,
+  );
+  list.resolve({ data: { data: [], meta: { current_page: 1 } } });
+  await solicitacoes;
+});
+
+test("leituras operacionais independentes preservam linhas quando viagens aguardam ou falham", async () => {
+  const trips = deferred();
+  let lineCalls = 0;
+  const { load } = setup({
+    get: async (url) => {
+      if (url === "/viagens") return trips.promise;
+      if (url === "/linha") lineCalls++;
+      return { data: { data: [] } };
+    },
+  });
+  const { operacaoLinhasQuery, operacaoResources } = load(
+    "@/services/api/modules/transporte-operacao",
+  );
+  const pending = operacaoResources.viagens.fetch(true, {
+    de: "2026-12-09",
+    ate: "2026-12-09",
+  });
+  await operacaoLinhasQuery.fetch();
+  assert.equal(operacaoLinhasQuery.getSnapshot().data.length, 0);
+  trips.reject(new Error("offline"));
+  await assert.rejects(pending, /offline/);
+  await operacaoLinhasQuery.fetch();
+  assert.equal(lineCalls, 1);
+  await operacaoResources.veiculos.fetch(false);
+  assert.equal(operacaoResources.veiculos.getSnapshot(false).data, null);
+});
+
+test("opcoes de estudantes e visao operacional compartilham linhas concluidas", async () => {
+  let calls = 0;
+  const { load } = setup({
+    get: async () => {
+      calls++;
+      return { data: { data: [] } };
+    },
+  });
+  const { linhasQuery } = load("@/services/api/page-queries");
+  await linhasQuery.fetch();
+  const { operacaoLinhasQuery } = load(
+    "@/services/api/modules/transporte-operacao",
+  );
+  assert.equal(operacaoLinhasQuery.getSnapshot().data.length, 0);
+  await operacaoLinhasQuery.fetch();
+  assert.equal(calls, 1);
+});
 
 test("primeiro acesso busca e retorno reutiliza inclusive listas vazias", async () => {
   const { createCachedQuery } = setup();
@@ -239,8 +342,10 @@ test("consultas das paginas atuais reutilizam servicos e opcoes sem requisicoes 
       queries.linhasQuery.fetch(),
       queries.usersQuery.fetch(),
       queries.studentsQuery.fetch(1, 10),
-      queries.solicitacoesQuery.fetch(),
-      queries.recadastroQuery.fetch(true, true),
+      queries.inscricoesQuery.fetch(),
+      queries.studentOptionsQuery.fetch(),
+      queries.recadastroPeriodosQuery.fetch(true),
+      queries.recadastroSolicitacoesQuery.fetch(true),
     ]);
   await visitAll();
   const initialCalls = calls.length;
@@ -259,10 +364,15 @@ test("recadastro consulta somente colecoes autorizadas", async () => {
       return { data: { data: [] } };
     },
   });
-  const { recadastroQuery } = load("@/services/api/page-queries");
-  await recadastroQuery.fetch(true, false);
+  const { recadastroPeriodosQuery, recadastroSolicitacoesQuery } = load(
+    "@/services/api/page-queries",
+  );
+  await recadastroPeriodosQuery.fetch(false);
+  await recadastroSolicitacoesQuery.fetch(false);
+  assert.deepEqual(calls, []);
+  await recadastroPeriodosQuery.fetch(true);
   assert.deepEqual(calls, ["/reecadastro/periodos"]);
-  await recadastroQuery.fetch(false, true);
+  await recadastroSolicitacoesQuery.fetch(true);
   assert.deepEqual(calls, [
     "/reecadastro/periodos",
     "/reecadastro/solicitacoes",
@@ -317,4 +427,178 @@ test("interceptors invalidam apos mutacoes privadas e publicas bem-sucedidas", a
   await assert.rejects(api.delete("/linha/1"), /offline/);
   await query.fetch();
   assert.equal(calls, 3);
+});
+
+test("escrita de estudantes nao revalida cargos e escrita antiga nao invalida nova sessao", async () => {
+  const { load, createCachedQuery, changeSession } = setup();
+  const { api } = load("@/services/api/client");
+  let roleCalls = 0;
+  let studentCalls = 0;
+  const roles = createCachedQuery(async () => ++roleCalls, 60000, ["roles"]);
+  const students = createCachedQuery(async () => ++studentCalls, 60000, [
+    "estudantes",
+  ]);
+  api.defaults.adapter = async (config) => ({
+    data: {},
+    status: 200,
+    statusText: "OK",
+    headers: {},
+    config,
+  });
+  await roles.fetch();
+  await students.fetch();
+  await api.patch("/estudantes/2", {});
+  await roles.fetch();
+  await students.fetch();
+  assert.equal(roleCalls, 1);
+  assert.equal(studentCalls, 2);
+  const old = deferred();
+  api.defaults.adapter = async (config) => {
+    await old.promise;
+    return { data: {}, status: 200, statusText: "OK", headers: {}, config };
+  };
+  const writing = api.patch("/estudantes/2", {});
+  await new Promise((resolve) => setImmediate(resolve));
+  changeSession();
+  await students.fetch();
+  old.resolve();
+  await writing;
+  await students.fetch();
+  assert.equal(studentCalls, 3);
+});
+
+test("troca de conta durante renovacao CSRF impede reenvio da escrita anterior", async () => {
+  const { load, changeSession } = setup();
+  const { api, csrfClient } = load("@/services/api/client");
+  const { AxiosError } = require("axios");
+  const refreshed = deferred();
+  let writes = 0;
+  api.defaults.adapter = async (config) => {
+    if (++writes === 1)
+      throw new AxiosError("CSRF", undefined, config, undefined, {
+        status: 419,
+        config,
+      });
+    return { data: {}, status: 200, statusText: "OK", headers: {}, config };
+  };
+  csrfClient.defaults.adapter = async (config) => {
+    await refreshed.promise;
+    return { data: {}, status: 204, statusText: "OK", headers: {}, config };
+  };
+  const writing = api.patch("/estudantes/2", {});
+  await new Promise((resolve) => setImmediate(resolve));
+  changeSession();
+  refreshed.resolve();
+  await assert.rejects(writing, /CSRF/);
+  assert.equal(writes, 1);
+});
+
+test("invalidacao por recurso nao descarta listagem independente no mesmo cache", async () => {
+  let calls = 0;
+  const { load, invalidateQueries } = setup({
+    get: async () => {
+      calls++;
+      return { data: { data: [] } };
+    },
+  });
+  const { transporteQuery } = load("@/services/api/modules/transporte");
+  await transporteQuery.fetch("roles", { page: 1 });
+  await transporteQuery.fetch("instituicoes", { page: 1 });
+  invalidateQueries(["instituicoes"]);
+  await transporteQuery.fetch("roles", { page: 1 });
+  assert.equal(calls, 2);
+  await transporteQuery.fetch("instituicoes", { page: 1 });
+  assert.equal(calls, 3);
+});
+
+test("mutacoes revalidam nomes relacionados sem reiniciar cargos", async () => {
+  const { load } = setup();
+  const { api } = load("@/services/api/client");
+  const { transporteQuery } = load("@/services/api/modules/transporte");
+  const counts = {};
+  api.defaults.adapter = async (config) => {
+    if (config.method === "get")
+      counts[config.url] = (counts[config.url] ?? 0) + 1;
+    return {
+      data: { data: [] },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config,
+    };
+  };
+  await transporteQuery.fetch("viagens", {});
+  await transporteQuery.fetch("dispositivos", {});
+  await transporteQuery.fetch("roles", {});
+  await api.patch("/linha/1", { name: "Novo nome" });
+  await transporteQuery.fetch("viagens", {});
+  assert.equal(counts["/viagens"], 2);
+  await api.patch("/estudantes/1", { name: "Novo nome" });
+  await transporteQuery.fetch("dispositivos", {});
+  await transporteQuery.fetch("roles", {});
+  assert.equal(counts["/dispositivos"], 2);
+  assert.equal(counts["/roles"], 1);
+  await api.patch("/veiculos/atribuicoes/1", {});
+  await transporteQuery.fetch("viagens", {});
+  assert.equal(counts["/viagens"], 3);
+});
+
+test("as sete rotas reutilizam consultas concluidas na navegacao interna", async () => {
+  const calls = [];
+  const { load } = setup({
+    get: async (url) => {
+      calls.push(url);
+      return {
+        data: { data: [], meta: { current_page: 1, last_page: 1, total: 0 } },
+      };
+    },
+  });
+  const pages = load("@/services/api/page-queries");
+  const { transporteQuery, indicadoresTransporteQuery } = load(
+    "@/services/api/modules/transporte",
+  );
+  const operation = load("@/services/api/modules/transporte-operacao");
+  const visit = () =>
+    Promise.all([
+      pages.dashboardQuery.fetch(),
+      pages.studentsQuery.fetch(1, 10),
+      pages.studentOptionsQuery.fetch(),
+      pages.inscricoesQuery.fetch(),
+      pages.recadastroPeriodosQuery.fetch(true),
+      pages.recadastroSolicitacoesQuery.fetch(true, { page: 1 }),
+      operation.operacaoLinhasQuery.fetch(),
+      operation.operacaoResources.veiculos.fetch(true),
+      indicadoresTransporteQuery.fetch({}),
+      transporteQuery.fetch("roles", { page: 1, per_page: 15 }),
+      transporteQuery.fetch("instituicoes", { page: 1, per_page: 15 }),
+      transporteQuery.fetch("auditoria", { page: 1, per_page: 15 }),
+    ]);
+  await visit();
+  const initial = calls.length;
+  await visit();
+  assert.equal(calls.length, initial);
+  assert.equal(calls.filter((url) => url === "/linha").length, 1);
+});
+
+test("hook desabilitado nao indica carregamento e primeiro acesso indica ausencia de dados", () => {
+  const { createCachedQuery, load } = setup();
+  const { useCachedQuery } = load("@/hooks/use-cached-query");
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const query = createCachedQuery(async () => []);
+  function Probe({ enabled }) {
+    const result = useCachedQuery(enabled ? query : null);
+    return React.createElement("output", {
+      "data-loading": result.isLoading,
+      "data-fetching": result.isFetching,
+    });
+  }
+  assert.match(
+    renderToStaticMarkup(React.createElement(Probe, { enabled: false })),
+    /data-loading="false"/,
+  );
+  assert.match(
+    renderToStaticMarkup(React.createElement(Probe, { enabled: true })),
+    /data-loading="true"/,
+  );
 });

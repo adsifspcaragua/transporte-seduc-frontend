@@ -1,9 +1,11 @@
 "use client";
 
-import { CheckCircle2, Clock3, FileSearch } from "lucide-react";
+import { CheckCircle2, Clock3 } from "lucide-react";
 import { Button } from "@/components/buttons";
 import { SearchInput, Select } from "@/components/form/inputs";
-import { Pagination } from "@/components/pagination";
+import { Skeleton } from "@/components/loading";
+import { DataTable } from "@/components/table";
+import { SectionHeader } from "@/components/ui/layout/PageHeader";
 import type {
   PaginatedSolicitacoesRecadastro,
   PeriodoRecadastro,
@@ -18,6 +20,7 @@ import {
 type RecadastroSolicitacoesSectionProps = {
   canAnalyze: boolean;
   loading: boolean;
+  fetching?: boolean;
   solicitacoes: SolicitacaoRecadastro[];
   meta: PaginatedSolicitacoesRecadastro["meta"] | null;
   periodos: PeriodoRecadastro[];
@@ -26,6 +29,7 @@ type RecadastroSolicitacoesSectionProps = {
   status: string;
   periodoId: string;
   onPageChange: (page: number) => void;
+  onPerPageChange: (perPage: number) => void;
   onSearchChange: (search: string) => void;
   onStatusChange: (status: string) => void;
   onPeriodoChange: (id: string) => void;
@@ -53,6 +57,7 @@ function getInitials(name: string) {
 export function RecadastroSolicitacoesSection({
   canAnalyze,
   loading,
+  fetching = false,
   solicitacoes,
   meta,
   periodos,
@@ -61,31 +66,21 @@ export function RecadastroSolicitacoesSection({
   status,
   periodoId,
   onPageChange,
+  onPerPageChange,
   onSearchChange,
   onStatusChange,
   onPeriodoChange,
   onAnalyze,
 }: RecadastroSolicitacoesSectionProps) {
   return (
-    <section className="@container/solicitacoes min-w-0 rounded-xl border border-border-subtle bg-white p-5 shadow-sm lg:p-6">
+    <section className="@container/solicitacoes min-w-0">
       <div className="flex min-w-0 flex-col gap-5 @min-[68rem]/solicitacoes:flex-row @min-[68rem]/solicitacoes:items-start @min-[68rem]/solicitacoes:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-050 text-brand-600">
-            <Clock3 className="size-5" />
-          </span>
-          <div className="min-w-0 break-words">
-            <h2 className="text-lg font-bold text-brand-700">
-              Solicitações de recadastro
-            </h2>
-            <p className="mt-1 text-sm text-content-muted">
-              Acompanhe e analise as solicitações enviadas pelos estudantes.
-            </p>
-          </div>
-        </div>
+        <SectionHeader title="Solicitações de recadastro" icon={<Clock3 />} />
 
-        <div className="grid w-full min-w-0 gap-3 @min-[40rem]/solicitacoes:grid-cols-2 @min-[68rem]/solicitacoes:max-w-xl">
+        <div className="flex w-full min-w-0 flex-wrap items-start gap-3 @min-[68rem]/solicitacoes:max-w-2xl">
           <SearchInput
             aria-label="Buscar por estudante ou CPF"
+            containerClassName="max-w-sm flex-[1_1_15rem]"
             onChange={(event) => onSearchChange(event.target.value)}
             onClear={() => onSearchChange("")}
             placeholder="Estudante ou CPF"
@@ -93,6 +88,7 @@ export function RecadastroSolicitacoesSection({
           />
           <Select
             aria-label="Filtrar solicitações por status"
+            containerClassName="max-w-48"
             onChange={(event) => onStatusChange(event.target.value)}
             options={STATUS_OPTIONS}
             value={status}
@@ -100,6 +96,8 @@ export function RecadastroSolicitacoesSection({
           {periodos.length > 0 && (
             <Select
               aria-label="Filtrar solicitações por período"
+              className="pr-10"
+              containerClassName="max-w-48"
               onChange={(event) => onPeriodoChange(event.target.value)}
               options={[
                 { label: "Todos os períodos", value: "" },
@@ -114,84 +112,84 @@ export function RecadastroSolicitacoesSection({
         </div>
       </div>
 
-      <div className="mt-5 min-w-0 rounded-xl border border-border-subtle">
-        {solicitacoes.length === 0 && !loading ? (
-          <div className="flex flex-col items-center px-5 py-12 text-center">
-            <FileSearch className="size-8 text-content-disabled" />
-            <p className="mt-3 font-semibold text-content-secondary">
-              Nenhuma solicitação encontrada
-            </p>
-            <p className="mt-1 text-sm text-content-muted">
-              Ajuste a busca ou o filtro de status para ver outros resultados.
-            </p>
+      <DataTable
+        data={solicitacoes}
+        emptyMessage="Nenhuma solicitação encontrada"
+        emptyDescription="Ajuste a busca ou o filtro de status para ver outros resultados."
+        fetching={fetching}
+        getRowKey={(solicitacao) => solicitacao.id}
+        loading={loading}
+        pagination={
+          meta
+            ? {
+                currentPage: meta.current_page || page,
+                from: meta.from,
+                lastPage: meta.last_page,
+                onPageChange,
+                perPage: meta.per_page,
+                onPerPageChange,
+                to: meta.to,
+                total: meta.total,
+              }
+            : undefined
+        }
+        skeleton={
+          <div className="space-y-4 p-4">
+            <span className="sr-only">Carregando solicitações…</span>
+            {["primeira", "segunda", "terceira"].map((key) => (
+              <Skeleton key={key} className="h-20 w-full rounded-lg" />
+            ))}
           </div>
-        ) : (
-          solicitacoes.map((solicitacao) => (
-            <article
-              className="flex min-w-0 flex-col gap-4 border-b border-border-subtle px-4 py-4 last:border-b-0 @min-[56rem]/solicitacoes:flex-row @min-[56rem]/solicitacoes:items-center @min-[56rem]/solicitacoes:justify-between"
-              key={solicitacao.id}
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
-                  {getInitials(solicitacao.estudante.name)}
-                </span>
-                <div className="min-w-0">
-                  <h3 className="break-words text-sm font-bold text-content-primary">
-                    {solicitacao.estudante.name}
-                  </h3>
-                  <p className="mt-1 break-words text-xs leading-5 text-content-muted">
-                    {solicitacao.estudante.cpf || "CPF não informado"} ·{" "}
-                    {solicitacao.periodo.referencia} ·{" "}
-                    {solicitacao.documentos.length} documento(s)
-                  </p>
-                </div>
+        }
+        tableClassName="mt-5 shadow-none"
+        renderRow={(solicitacao) => (
+          <article className="flex min-w-0 flex-col gap-4 border-b border-border-subtle px-4 py-4 last:border-b-0 @min-[56rem]/solicitacoes:flex-row @min-[56rem]/solicitacoes:items-center @min-[56rem]/solicitacoes:justify-between">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
+                {getInitials(solicitacao.estudante.name)}
+              </span>
+              <div className="min-w-0">
+                <h3 className="break-words text-sm font-bold text-content-primary">
+                  {solicitacao.estudante.name}
+                </h3>
+                <p className="mt-1 break-words text-xs leading-5 text-content-muted">
+                  {solicitacao.estudante.cpf || "CPF não informado"} ·{" "}
+                  {solicitacao.periodo.referencia} ·{" "}
+                  {solicitacao.documentos.length} documento(s)
+                </p>
               </div>
+            </div>
 
-              <div className="flex min-w-0 flex-wrap items-center gap-3 @min-[56rem]/solicitacoes:justify-end">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${getRecadastroBadgeClass(solicitacao.status)}`}
-                >
-                  {solicitacao.status === "Aprovado" && (
-                    <CheckCircle2 className="size-3.5" />
-                  )}
-                  {getRecadastroStatusLabel(solicitacao.status)}
-                </span>
-                <div className="text-xs text-content-muted">
-                  <span className="block">Enviado em</span>
-                  <span className="font-semibold text-content-secondary">
-                    {formatRecadastroDateTime(solicitacao.enviada_em)}
-                  </span>
-                </div>
-                {canAnalyze && solicitacao.status === "Em analise" && (
-                  <Button
-                    fullWidth={false}
-                    onClick={() => onAnalyze(solicitacao)}
-                    size="sm"
-                    variant="primary"
-                  >
-                    Analisar
-                  </Button>
+            <div className="flex min-w-0 flex-wrap items-center gap-3 @min-[56rem]/solicitacoes:justify-end">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${getRecadastroBadgeClass(solicitacao.status)}`}
+              >
+                {solicitacao.status === "Aprovado" && (
+                  <CheckCircle2 className="size-3.5" />
                 )}
+                {getRecadastroStatusLabel(solicitacao.status)}
+              </span>
+              <div className="text-xs text-content-muted">
+                <span className="block">Enviado em</span>
+                <span className="font-semibold text-content-secondary">
+                  {formatRecadastroDateTime(solicitacao.enviada_em)}
+                </span>
               </div>
-            </article>
-          ))
+              {canAnalyze && solicitacao.status === "Em analise" && (
+                <Button
+                  className="min-h-9 py-1.5"
+                  fullWidth={false}
+                  onClick={() => onAnalyze(solicitacao)}
+                  size="sm"
+                  variant="primary"
+                >
+                  Analisar
+                </Button>
+              )}
+            </div>
+          </article>
         )}
-      </div>
-
-      {meta && (
-        <Pagination
-          currentPage={meta.current_page || page}
-          disabled={loading}
-          from={meta.from}
-          lastPage={meta.last_page}
-          onPageChange={onPageChange}
-          onPerPageChange={() => {}}
-          perPage={10}
-          perPageOptions={[10]}
-          to={meta.to}
-          total={meta.total}
-        />
-      )}
+      />
     </section>
   );
 }

@@ -37,7 +37,12 @@ export const estudanteService = {
     return data.data;
   }),
   list: sharePendingRequest(
-    async (page: number = 1, perPage: number = 10, search: string = "") => {
+    async (
+      page: number = 1,
+      perPage: number = 10,
+      search: string = "",
+      generalSearch: string = "",
+    ) => {
       const { data } = await api.get<
         PaginatedEstudantes | EmptyMessageResponse
       >(API_ENDPOINTS.ESTUDANTES.BASE, {
@@ -45,6 +50,7 @@ export const estudanteService = {
           page,
           per_page: perPage,
           ...(search.trim() ? { search: search.trim() } : {}),
+          ...(generalSearch.trim() ? { q: generalSearch.trim() } : {}),
         },
       });
 

@@ -70,6 +70,7 @@ function FilterSelect({
     <div className={containerClassName || "min-w-0"}>
       <span className={labelClassName}>{label}</span>
       <Select
+        aria-label={label}
         className="px-3 pr-10"
         containerClassName="min-w-0 gap-0"
         onChange={(event) => {
@@ -78,6 +79,11 @@ function FilterSelect({
           onChange(nextValue === ALL_FILTER_VALUE ? [] : [nextValue]);
         }}
         options={[{ label: allLabel, value: ALL_FILTER_VALUE }, ...options]}
+        search={
+          options.length > 12
+            ? { label: `Pesquisar: ${label.toLocaleLowerCase("pt-BR")}` }
+            : undefined
+        }
         value={value[0] ?? ALL_FILTER_VALUE}
       />
     </div>
@@ -110,7 +116,7 @@ export function SolicitationsFilterDropdown({
     <>
       <FilterSelect
         allLabel="Todas"
-        containerClassName="min-w-0 xl:col-span-4"
+        containerClassName="min-w-0 max-w-sm flex-[1_1_17rem]"
         labelClassName={labelClassName}
         label="Instituição"
         onChange={(nextValue) => updateFilters("institutionIds", nextValue)}
@@ -120,7 +126,7 @@ export function SolicitationsFilterDropdown({
 
       <FilterSelect
         allLabel="Todas"
-        containerClassName="min-w-0 xl:col-span-4"
+        containerClassName="min-w-0 max-w-56 flex-[1_1_12rem]"
         labelClassName={labelClassName}
         label="Linha"
         onChange={(nextValue) => updateFilters("lineIds", nextValue)}
@@ -130,7 +136,7 @@ export function SolicitationsFilterDropdown({
 
       <FilterSelect
         allLabel="Todos"
-        containerClassName="min-w-0 xl:col-span-4"
+        containerClassName="min-w-0 max-w-md flex-[1_1_17rem]"
         labelClassName={labelClassName}
         label="Curso"
         onChange={(nextValue) => updateFilters("courseValues", nextValue)}
@@ -140,7 +146,7 @@ export function SolicitationsFilterDropdown({
 
       <FilterSelect
         allLabel="Todos"
-        containerClassName="min-w-0 xl:col-span-2"
+        containerClassName="min-w-0 w-full max-w-40"
         labelClassName={labelClassName}
         label="Semestre"
         onChange={(nextValue) => updateFilters("semesterValues", nextValue)}
@@ -148,7 +154,7 @@ export function SolicitationsFilterDropdown({
         value={filters.semesterValues}
       />
 
-      <div className="pt-5 xl:col-start-12">
+      <div>
         <Button
           className="px-4 text-sm"
           disabled={!hasFilters}
