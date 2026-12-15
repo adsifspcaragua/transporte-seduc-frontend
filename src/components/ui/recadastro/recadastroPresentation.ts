@@ -94,3 +94,38 @@ export function getRecadastroStatusLabel(status: string) {
 
   return status;
 }
+
+// Abrir e fechar valem para todos os estudantes na hora, por isso a tela pede
+// confirmação dizendo exatamente o que vai acontecer.
+export function getPeriodoToggleConfirmation(
+  periodo: PeriodoRecadastro,
+  periodos: PeriodoRecadastro[],
+) {
+  if (periodo.status === "Aberto") {
+    return {
+      title: `Fechar o recadastro ${periodo.referencia}?`,
+      saveLabel: "Fechar recadastro",
+      details: [
+        "Os estudantes deixam de enviar o recadastro e não conseguem mais corrigir pendências deste período.",
+        "Os recadastros já recebidos continuam disponíveis para análise.",
+      ],
+    };
+  }
+
+  const outroAberto = periodos.find(
+    (outro) => outro.id !== periodo.id && outro.status === "Aberto",
+  );
+
+  return {
+    title: `Abrir o recadastro ${periodo.referencia}?`,
+    saveLabel: "Abrir recadastro",
+    details: [
+      `Todos os estudantes passam a poder enviar o recadastro pela Área do Aluno. Prazo informado: ${formatRecadastroDate(periodo.data_inicio)} a ${formatRecadastroDate(periodo.data_fim)}.`,
+      ...(outroAberto
+        ? [
+            `O período ${outroAberto.referencia}, que está aberto, será fechado: só um recadastro fica aberto por vez.`,
+          ]
+        : []),
+    ],
+  };
+}

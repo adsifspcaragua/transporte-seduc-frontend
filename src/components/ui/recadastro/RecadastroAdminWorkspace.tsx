@@ -27,6 +27,7 @@ import type {
 import { RecadastroPeriodoModal } from "./RecadastroPeriodoModal";
 import { RecadastroPeriodosSection } from "./RecadastroPeriodosSection";
 import { RecadastroSolicitacoesSection } from "./RecadastroSolicitacoesSection";
+import { getPeriodoToggleConfirmation } from "./recadastroPresentation";
 
 type ApiError = { message?: string; errors?: Record<string, string[]> };
 type Decision = "Aprovado" | "Rejeitado" | "Pendencia";
@@ -139,6 +140,11 @@ export function RecadastroAdminWorkspace({
     periodo?: PeriodoRecadastro;
   } | null>(null);
   const [periodoSuccess, setPeriodoSuccess] = useState("");
+  const [periodoParaAlternar, setPeriodoParaAlternar] =
+    useState<PeriodoRecadastro | null>(null);
+  const confirmacaoPeriodo = periodoParaAlternar
+    ? getPeriodoToggleConfirmation(periodoParaAlternar, periodos)
+    : null;
   const [selected, setSelected] = useState<SolicitacaoRecadastro | null>(null);
   const [decision, setDecision] = useState<Decision>("Aprovado");
   const [reason, setReason] = useState("");
@@ -218,16 +224,27 @@ export function RecadastroAdminWorkspace({
     }
   }
 
-  async function togglePeriodo(periodo: PeriodoRecadastro) {
+  async function togglePeriodo() {
+    const periodo = periodoParaAlternar;
+    if (!periodo) return;
+
     try {
       setActionLoading(true);
       setFeedback("");
+      setPeriodoSuccess("");
       await recadastroService.setPeriodoAberto(
         periodo.id,
         periodo.status !== "Aberto",
       );
+      setPeriodoParaAlternar(null);
+      setPeriodoSuccess(
+        periodo.status === "Aberto"
+          ? `Recadastro ${periodo.referencia} fechado.`
+          : `Recadastro ${periodo.referencia} aberto.`,
+      );
       await loadData();
     } catch (error) {
+      setPeriodoParaAlternar(null);
       setFeedback(errorMessage(error));
     } finally {
       setActionLoading(false);
@@ -323,7 +340,10 @@ export function RecadastroAdminWorkspace({
               canWrite={canWritePeriodos}
               onEdit={abrirPeriodoModal}
               onShowMissing={(periodo) => void verAusentes(periodo)}
-              onToggle={(periodo) => void togglePeriodo(periodo)}
+              onToggle={(periodo) => {
+                setFeedback("");
+                setPeriodoParaAlternar(periodo);
+              }}
               periodos={periodos}
             />
           </Skeleton>
@@ -489,6 +509,29 @@ export function RecadastroAdminWorkspace({
           periodo={periodoModal.periodo}
         />
       )}
+
+      <Modal
+        cancelLabel="Cancelar"
+        onClose={() => {
+          if (!actionLoading) setPeriodoParaAlternar(null);
+        }}
+        onSave={togglePeriodo}
+        open={Boolean(confirmacaoPeriodo)}
+        saveLabel={confirmacaoPeriodo?.saveLabel ?? "Confirmar"}
+        saveLoading={actionLoading}
+        saveVariant={
+          periodoParaAlternar?.status === "Aberto" ? "danger" : "primary"
+        }
+        title={confirmacaoPeriodo?.title ?? ""}
+      >
+        <div className="space-y-2">
+          {confirmacaoPeriodo?.details.map((detalhe) => (
+            <p className="text-sm text-slate-700" key={detalhe}>
+              {detalhe}
+            </p>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         cancelLabel="Cancelar"

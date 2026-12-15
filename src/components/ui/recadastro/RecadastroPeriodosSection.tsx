@@ -2,10 +2,10 @@
 
 import {
   CalendarDays,
-  Eye,
   LayoutGrid,
   List,
   LockKeyhole,
+  LockKeyholeOpen,
   Pencil,
   UsersRound,
 } from "lucide-react";
@@ -192,7 +192,7 @@ export function RecadastroPeriodosSection({
                           periodo.status === "Aberto" ? (
                             <LockKeyhole />
                           ) : (
-                            <Eye />
+                            <LockKeyholeOpen />
                           )
                         }
                         onClick={() => onToggle(periodo)}
