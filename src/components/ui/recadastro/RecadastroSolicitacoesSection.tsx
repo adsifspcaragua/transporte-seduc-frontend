@@ -12,6 +12,7 @@ import type {
   SolicitacaoRecadastro,
 } from "@/types/recadastro";
 import {
+  formatRecadastroDate,
   formatRecadastroDateTime,
   getRecadastroBadgeClass,
   getRecadastroStatusLabel,
@@ -73,7 +74,10 @@ export function RecadastroSolicitacoesSection({
   onAnalyze,
 }: RecadastroSolicitacoesSectionProps) {
   return (
-    <section className="@container/solicitacoes min-w-0">
+    <section
+      className="@container/solicitacoes min-w-0"
+      data-tutorial="recadastro-solicitacoes"
+    >
       <div className="flex min-w-0 flex-col gap-5 @min-[68rem]/solicitacoes:flex-row @min-[68rem]/solicitacoes:items-start @min-[68rem]/solicitacoes:justify-between">
         <SectionHeader title="Solicitações de recadastro" icon={<Clock3 />} />
 
@@ -169,6 +173,13 @@ export function RecadastroSolicitacoesSection({
                 )}
                 {getRecadastroStatusLabel(solicitacao.status)}
               </span>
+              {solicitacao.aguarda_cronograma && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
+                  Cronograma pendente
+                  {solicitacao.periodo.prazo_cronograma_ate &&
+                    ` · até ${formatRecadastroDate(solicitacao.periodo.prazo_cronograma_ate)}`}
+                </span>
+              )}
               <div className="text-xs text-content-muted">
                 <span className="block">Enviado em</span>
                 <span className="font-semibold text-content-secondary">

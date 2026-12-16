@@ -68,6 +68,10 @@ export const API_ENDPOINTS = {
     ACESSO: "/area-estudante/acesso",
     ACESSO_VERIFICAR: "/area-estudante/acesso/verificar",
   },
+  CLASSIFICACAO: {
+    LINHAS: "/classificacao/linhas",
+    BY_LINHA: (linhaId: number | string) => `/classificacao/${linhaId}`,
+  },
   INSTITUICOES: {
     BASE: "/instituicao",
   },
@@ -84,6 +88,7 @@ export const API_ENDPOINTS = {
     BASE: "/estudantes",
     COUNT: "/contar-estudantes",
     BY_ID: (id: number | string) => `/estudantes/${id}`,
+    CONTA: (id: number | string) => `/estudantes/${id}/conta`,
     EXPORT: (type: "pdf" | "xlsx") => `/exportar-estudantes/${type}`,
   },
 } as const;

@@ -1,5 +1,6 @@
 "use client";
 
+import { DiarioClasseLinha } from "@/components/ui/diario/DiarioClasseLinha";
 import { PageHeader } from "@/components/ui/layout/PageHeader";
 
 import { useAuthz } from "@/hooks/use-authz";
@@ -39,9 +40,9 @@ const sections: Record<
     resources: [],
   },
   presencas: {
-    title: "Presenças registradas",
+    title: "Diário e presenças",
     description:
-      "Consulte registros de embarque com filtros e paginação do servidor.",
+      "Diário de classe do mês por linha e os registros de embarque de cada estudante.",
     area: "embarques",
     resources: ["presencas"],
   },
@@ -68,8 +69,15 @@ export function TransporteSectionWorkspace({ section }: { section: Section }) {
     .filter((item): item is TransporteConfig =>
       Boolean(item && canAny(item.view)),
     );
-  const nav = data.area && <TransporteSectionNav area={data.area} />;
-  const singleResource = data.resources.length === 1 && available[0];
+  const nav = data.area && (
+    <div data-tutorial={`${data.area}-nav`}>
+      <TransporteSectionNav area={data.area} />
+    </div>
+  );
+  // A página de presenças também tem o diário, então não usa o atalho de
+  // recurso único (que ocupa a página inteira com a tabela).
+  const singleResource =
+    section !== "presencas" && data.resources.length === 1 && available[0];
 
   if (singleResource) {
     return (
@@ -87,6 +95,9 @@ export function TransporteSectionWorkspace({ section }: { section: Section }) {
       {nav}
       {section === "embarques" && can("presencas.view") && (
         <TransporteIndicadores key={`indicadores-${session}`} />
+      )}
+      {section === "presencas" && can("presencas.view") && (
+        <DiarioClasseLinha key={`diario-${session}`} />
       )}
       {available.map((config) => (
         <TransporteResourcePanel

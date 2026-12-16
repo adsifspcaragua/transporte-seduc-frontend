@@ -8,6 +8,7 @@ export const portalDeviceQuery = createCachedQuery(
 export const portalPresencesQuery = createCachedQuery(
   portalEstudanteService.presences,
 );
+export const portalDiaryQuery = createCachedQuery(portalEstudanteService.diary);
 export const portalAttemptsQuery = createCachedQuery(
   portalEstudanteService.attempts,
 );

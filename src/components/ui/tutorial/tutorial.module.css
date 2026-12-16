@@ -1,0 +1,500 @@
+/* O tutorial (Tutorial.tsx): o controle explicado fica aceso e o resto da página
+   escurece; o cartão diz para que ele serve. O título entra palavra por palavra e
+   cada passo importante traz uma demonstração animada. Sem movimento quando o
+   sistema pede (prefers-reduced-motion). */
+
+.raiz {
+  --mover: cubic-bezier(0.77, 0, 0.175, 1);
+  --entrar: cubic-bezier(0.23, 1, 0.32, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  animation: aparece 0.2s var(--entrar);
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+/* segura os cliques fora do destaque */
+.bloqueio {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+}
+
+/* o destaque: um buraco aceso na sombra que cobre a página */
+.foco {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border-radius: 12px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 3px rgb(255 255 255 / 0.95),
+    0 0 0 200vmax rgb(6 26 43 / 0.6);
+  transition:
+    transform 0.38s var(--mover),
+    width 0.38s var(--mover),
+    height 0.38s var(--mover),
+    box-shadow 0.2s ease-out;
+}
+
+.semAlvo {
+  box-shadow:
+    0 0 0 3px rgb(255 255 255 / 0),
+    0 0 0 200vmax rgb(6 26 43 / 0.6);
+}
+
+/* o passo em que dá para clicar no próprio controle: um anel que se espalha */
+.pulsar::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.75);
+  animation: pulso 1.6s var(--entrar) 0.4s infinite;
+}
+
+@keyframes pulso {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.12, 1.4);
+    opacity: 0;
+  }
+}
+
+.cartao {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  pointer-events: auto;
+  transition: transform 0.38s var(--mover);
+}
+
+/* a primeira posição e a rolagem: o destaque acompanha sem deslizar */
+.seguindo .foco,
+.seguindo .cartao {
+  transition: none;
+}
+
+/* o título entra palavra por palavra */
+.palavra {
+  display: inline-block;
+  animation: palavra 0.42s var(--entrar) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+
+@keyframes palavra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.conteudo {
+  animation: conteudo 0.3s var(--entrar) both;
+}
+
+@keyframes conteudo {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ---------- demonstrações ---------- */
+
+.demo {
+  position: relative;
+  height: 118px;
+  margin: 12px 0 4px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #eaf5fd, #f6fafc);
+  border: 1px solid rgb(8 78 128 / 0.12);
+  display: grid;
+  place-items: center;
+}
+
+/* QR: o celular lê o código colado na van */
+.qrCelular {
+  position: relative;
+  width: 58px;
+  height: 96px;
+  border-radius: 12px;
+  border: 3px solid var(--color-brand-700);
+  background: white;
+  display: grid;
+  place-items: center;
+}
+
+.qrCodigo {
+  width: 38px;
+  height: 38px;
+  background:
+    conic-gradient(
+      from 90deg at 30% 30%,
+      var(--color-brand-700) 25%,
+      transparent 0
+    )
+    0 0 / 12px 12px,
+    white;
+  border: 3px solid var(--color-brand-700);
+  border-radius: 4px;
+}
+
+.qrLinha {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+  animation: varre 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes varre {
+  from {
+    top: 26px;
+  }
+  to {
+    top: 66px;
+  }
+}
+
+.selo {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #10b981;
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgb(16 185 129 / 0.4);
+  animation: selo 3.6s var(--entrar) infinite;
+}
+
+@keyframes selo {
+  0%,
+  45% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  55%,
+  92% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* GPS: o ponto de embarque, o raio e o aluno chegando */
+.gpsRaio {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  border-radius: 999px;
+  border: 2px dashed rgb(8 78 128 / 0.45);
+  background: rgb(8 78 128 / 0.06);
+  animation: raio 2.4s ease-in-out infinite;
+}
+
+@keyframes raio {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.gpsPino {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px 999px 999px 0;
+  transform: rotate(-45deg);
+  background: var(--color-brand-600);
+  animation: pino 3.6s var(--entrar) infinite;
+}
+
+@keyframes pino {
+  0% {
+    translate: 90px -30px;
+  }
+  45%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+/* calendário: os dias vão sendo marcados */
+.miniCalendario {
+  display: grid;
+  grid-template-columns: repeat(7, 22px);
+  gap: 5px;
+}
+
+.miniDia {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: white;
+  animation: marca 4.8s var(--entrar) infinite;
+  animation-delay: calc(var(--i) * 120ms);
+}
+
+@keyframes marca {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* dias da semana: só os escolhidos acendem */
+.semana {
+  display: flex;
+  gap: 6px;
+}
+
+.semanaDia {
+  width: 34px;
+  padding: 6px 0;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: #94a3b8;
+}
+
+.semanaEscolhido {
+  background: var(--color-brand-600);
+  color: white;
+  animation: escolhe 2.4s var(--entrar) infinite;
+}
+
+@keyframes escolhe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(8 78 128 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(8 78 128 / 0);
+  }
+}
+
+/* fluxo: QR, GPS e diário, um depois do outro */
+.fluxo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-brand-700);
+}
+
+.fluxoEtapa {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid rgb(8 78 128 / 0.2);
+  animation: etapa 3.6s var(--entrar) infinite;
+  animation-delay: calc(var(--i) * 0.6s);
+}
+
+@keyframes etapa {
+  0%,
+  100% {
+    background: white;
+    transform: none;
+  }
+  12%,
+  30% {
+    background: var(--color-brand-050);
+    transform: translateY(-3px);
+  }
+}
+
+.fluxoSeta {
+  opacity: 0.5;
+}
+
+/* prazo do cronograma: o recadastro e os dias a mais */
+.prazo {
+  width: 85%;
+}
+
+.prazoBarra {
+  display: flex;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+
+.prazoRecadastro {
+  width: 62%;
+  background: var(--color-brand-600);
+}
+
+.prazoExtra {
+  background: #f59e0b;
+  animation: cresce 3.2s var(--entrar) infinite;
+}
+
+@keyframes cresce {
+  0% {
+    width: 0;
+  }
+  45%,
+  100% {
+    width: 24%;
+  }
+}
+
+.prazoLegenda {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+/* fila da lista de espera: as posições entram em ordem */
+.fila {
+  display: grid;
+  gap: 5px;
+  width: 70%;
+}
+
+.filaItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid rgb(8 78 128 / 0.15);
+  font-size: 11px;
+  font-weight: 600;
+  color: #334155;
+  animation: entraFila 4s var(--entrar) infinite;
+  animation-delay: calc(var(--i) * 0.25s);
+}
+
+.filaItem b {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--color-brand-600);
+  color: white;
+  font-size: 10px;
+}
+
+@keyframes entraFila {
+  0% {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  15%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* celular autorizado: o cadeado vira check */
+.cadeado {
+  animation: some 3.6s var(--entrar) infinite;
+}
+
+@keyframes some {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .demo {
+    height: 92px;
+    margin-top: 8px;
+  }
+
+  .qrCelular {
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raiz,
+  .palavra,
+  .conteudo,
+  .pulsar::after,
+  .qrLinha,
+  .selo,
+  .gpsRaio,
+  .gpsPino,
+  .miniDia,
+  .semanaEscolhido,
+  .fluxoEtapa,
+  .prazoExtra,
+  .filaItem,
+  .cadeado {
+    animation: none;
+  }
+
+  .foco,
+  .cartao {
+    transition: none;
+  }
+
+  .selo,
+  .miniDia,
+  .filaItem {
+    opacity: 1;
+  }
+
+  .cadeado {
+    opacity: 0;
+  }
+
+  .prazoExtra {
+    width: 24%;
+  }
+}

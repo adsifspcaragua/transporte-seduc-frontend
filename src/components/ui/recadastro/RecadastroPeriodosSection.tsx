@@ -2,10 +2,10 @@
 
 import {
   CalendarDays,
-  Eye,
   LayoutGrid,
   List,
   LockKeyhole,
+  LockKeyholeOpen,
   Pencil,
   UsersRound,
 } from "lucide-react";
@@ -17,6 +17,7 @@ import type { PeriodoRecadastro } from "@/types/recadastro";
 import { cn } from "@/utils/cn";
 import {
   formatRecadastroDate,
+  getCronogramaPrazoLabel,
   getRecadastroBadgeClass,
   type PeriodoSortOrder,
   sortPeriodos,
@@ -47,7 +48,10 @@ export function RecadastroPeriodosSection({
   );
 
   return (
-    <section className="@container/periodos min-w-0 space-y-5">
+    <section
+      className="@container/periodos min-w-0 space-y-5"
+      data-tutorial="recadastro-periodos"
+    >
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
@@ -157,6 +161,9 @@ export function RecadastroPeriodosSection({
                         {formatRecadastroDate(periodo.data_inicio)} a{" "}
                         {formatRecadastroDate(periodo.data_fim)}
                       </p>
+                      <p className="mt-0.5 text-xs text-content-muted">
+                        {getCronogramaPrazoLabel(periodo)}
+                      </p>
                     </div>
                   </div>
                   <span
@@ -192,7 +199,7 @@ export function RecadastroPeriodosSection({
                           periodo.status === "Aberto" ? (
                             <LockKeyhole />
                           ) : (
-                            <Eye />
+                            <LockKeyholeOpen />
                           )
                         }
                         onClick={() => onToggle(periodo)}

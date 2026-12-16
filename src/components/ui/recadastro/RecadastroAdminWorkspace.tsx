@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { Check, Plus, RefreshCw, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/buttons";
 import { Select, Textarea } from "@/components/form/inputs";
 import { Skeleton } from "@/components/loading";
@@ -27,6 +27,10 @@ import type {
 import { RecadastroPeriodoModal } from "./RecadastroPeriodoModal";
 import { RecadastroPeriodosSection } from "./RecadastroPeriodosSection";
 import { RecadastroSolicitacoesSection } from "./RecadastroSolicitacoesSection";
+import {
+  getPeriodoQueFecha,
+  getPeriodoToggleConfirmation,
+} from "./recadastroPresentation";
 
 type ApiError = { message?: string; errors?: Record<string, string[]> };
 type Decision = "Aprovado" | "Rejeitado" | "Pendencia";
@@ -139,6 +143,35 @@ export function RecadastroAdminWorkspace({
     periodo?: PeriodoRecadastro;
   } | null>(null);
   const [periodoSuccess, setPeriodoSuccess] = useState("");
+  const [periodoParaAlternar, setPeriodoParaAlternar] =
+    useState<PeriodoRecadastro | null>(null);
+  // Quantos ficarão inativos ao fechar: null enquanto a contagem carrega.
+  const [semRecadastro, setSemRecadastro] = useState<number | null>(null);
+  const periodoQueFechaId = periodoParaAlternar
+    ? getPeriodoQueFecha(periodoParaAlternar, periodos)?.id
+    : undefined;
+  const confirmacaoPeriodo = periodoParaAlternar
+    ? getPeriodoToggleConfirmation(periodoParaAlternar, periodos, semRecadastro)
+    : null;
+
+  useEffect(() => {
+    setSemRecadastro(null);
+    if (!periodoQueFechaId) return;
+
+    let ativo = true;
+    recadastroService
+      .listAusentes(periodoQueFechaId)
+      .then((resultado) => {
+        if (ativo) setSemRecadastro(resultado.data.length);
+      })
+      .catch(() => {
+        // Sem a contagem, o aviso fica genérico.
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [periodoQueFechaId]);
   const [selected, setSelected] = useState<SolicitacaoRecadastro | null>(null);
   const [decision, setDecision] = useState<Decision>("Aprovado");
   const [reason, setReason] = useState("");
@@ -218,16 +251,28 @@ export function RecadastroAdminWorkspace({
     }
   }
 
-  async function togglePeriodo(periodo: PeriodoRecadastro) {
+  async function togglePeriodo() {
+    const periodo = periodoParaAlternar;
+    if (!periodo) return;
+
     try {
       setActionLoading(true);
       setFeedback("");
-      await recadastroService.setPeriodoAberto(
+      setPeriodoSuccess("");
+      const resposta = await recadastroService.setPeriodoAberto(
         periodo.id,
         periodo.status !== "Aberto",
       );
+      setPeriodoParaAlternar(null);
+      setPeriodoSuccess(
+        resposta.message ??
+          (periodo.status === "Aberto"
+            ? `Recadastro ${periodo.referencia} fechado.`
+            : `Recadastro ${periodo.referencia} aberto.`),
+      );
       await loadData();
     } catch (error) {
+      setPeriodoParaAlternar(null);
       setFeedback(errorMessage(error));
     } finally {
       setActionLoading(false);
@@ -323,7 +368,10 @@ export function RecadastroAdminWorkspace({
               canWrite={canWritePeriodos}
               onEdit={abrirPeriodoModal}
               onShowMissing={(periodo) => void verAusentes(periodo)}
-              onToggle={(periodo) => void togglePeriodo(periodo)}
+              onToggle={(periodo) => {
+                setFeedback("");
+                setPeriodoParaAlternar(periodo);
+              }}
               periodos={periodos}
             />
           </Skeleton>
@@ -489,6 +537,29 @@ export function RecadastroAdminWorkspace({
           periodo={periodoModal.periodo}
         />
       )}
+
+      <Modal
+        cancelLabel="Cancelar"
+        onClose={() => {
+          if (!actionLoading) setPeriodoParaAlternar(null);
+        }}
+        onSave={togglePeriodo}
+        open={Boolean(confirmacaoPeriodo)}
+        saveLabel={confirmacaoPeriodo?.saveLabel ?? "Confirmar"}
+        saveLoading={actionLoading}
+        saveVariant={
+          periodoParaAlternar?.status === "Aberto" ? "danger" : "primary"
+        }
+        title={confirmacaoPeriodo?.title ?? ""}
+      >
+        <div className="space-y-2">
+          {confirmacaoPeriodo?.details.map((detalhe) => (
+            <p className="text-sm text-slate-700" key={detalhe}>
+              {detalhe}
+            </p>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         cancelLabel="Cancelar"

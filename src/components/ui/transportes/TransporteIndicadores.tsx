@@ -28,7 +28,7 @@ export function TransporteIndicadores() {
   const result = useCachedQuery(indicadoresTransporteQuery, filters);
   const data = result.data;
   return (
-    <section className="space-y-5">
+    <section className="space-y-5" data-tutorial="indicadores">
       <SectionHeader
         title="Indicadores de presença"
         actions={
@@ -131,7 +131,7 @@ export function TransporteIndicadores() {
             ))}
           </div>
           <div className="rounded-xl border border-border-subtle bg-white p-5">
-            <TextSkeleton lines={["30%", "80%", "80%"]} />
+            <TextSkeleton lines={["30%", "80%", "75%"]} />
           </div>
         </section>
       )}

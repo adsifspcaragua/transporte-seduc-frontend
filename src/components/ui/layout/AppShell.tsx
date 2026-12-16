@@ -10,6 +10,7 @@ import {
   SIDEBAR_COLLAPSED_WIDTH,
   SIDEBAR_EXPANDED_WIDTH,
 } from "@/components/ui/layout/AppSidebar";
+import { LembreteConfiguracaoTransporte } from "@/components/ui/layout/LembreteConfiguracaoTransporte";
 import { useAuthStore } from "@/contexts/auth-store";
 import { getQuerySessionVersion } from "@/services/api/query-cache";
 
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
         />
         <main className="min-w-0 px-5 py-6 lg:px-8">
+          <LembreteConfiguracaoTransporte />
           <PermissionBoundary key={session}>{children}</PermissionBoundary>
         </main>
         <AppFooter />

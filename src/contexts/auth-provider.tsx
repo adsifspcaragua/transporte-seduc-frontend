@@ -28,6 +28,8 @@ const publicRoutes = [
   "/area-aluno",
   "/recadastro",
   "/registro",
+  // Transparencia da lista de espera: aberta a qualquer pessoa.
+  "/classificacao",
 ];
 
 type AuthProviderProps = {

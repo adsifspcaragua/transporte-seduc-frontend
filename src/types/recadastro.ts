@@ -12,6 +12,11 @@ export type PeriodoRecadastro = {
   referencia: string;
   data_inicio: string;
   data_fim: string;
+  // Último dia para quem concluiu sem o cronograma de aulas mandá-lo, escolhido
+  // pela responsável (null: até o fim do recadastro). `prazo_cronograma_ate` é
+  // o prazo que de fato vale.
+  cronograma_ate: string | null;
+  prazo_cronograma_ate: string | null;
   status: "Aberto" | "Fechado";
   observacoes: string | null;
   created_at?: string;
@@ -72,12 +77,26 @@ export type SituacaoRecadastro = {
   // Campos do cadastro que a responsável pediu para corrigir, já com o rótulo.
   campos_pendentes: CampoPendenteRecadastro[];
   pode_enviar: boolean;
+  // Inativo por não ter concluído o recadastro: envia atrasado e volta a
+  // ativo quando a responsável aprovar.
+  atrasado: boolean;
   prazo_matricula: boolean;
   prazo_cronograma: boolean;
+  // Quem enviou sem o cronograma pode mandá-lo depois, até `prazo_ate`.
+  cronograma: {
+    aguarda: boolean;
+    prazo_ate: string | null;
+    pode_enviar: boolean;
+  };
   enviada_em: string | null;
   periodo: Pick<
     PeriodoRecadastro,
-    "id" | "referencia" | "data_inicio" | "data_fim" | "status"
+    | "id"
+    | "referencia"
+    | "data_inicio"
+    | "data_fim"
+    | "prazo_cronograma_ate"
+    | "status"
   >;
   estudante: EstudanteRecadastro;
   cadastro: CadastroRecadastro;
@@ -147,6 +166,8 @@ export type SolicitacaoRecadastro = {
   campos_pendentes: string[];
   prazo_matricula: boolean;
   prazo_cronograma: boolean;
+  // Pediu prazo para o cronograma e ainda não entregou um válido.
+  aguarda_cronograma?: boolean;
   aceite_veracidade: boolean;
   aceite_ciencia: boolean;
   enviada_em: string | null;
@@ -203,6 +224,7 @@ export type PeriodoRecadastroPayload = {
   semestre: 1 | 2;
   data_inicio: string;
   data_fim: string;
+  cronograma_ate?: string | null;
   observacoes?: string | null;
 };
 

@@ -3,6 +3,7 @@ import {
   ClipboardEdit,
   GraduationCap,
   LayoutDashboard,
+  ListOrdered,
   type LucideIcon,
   Shield,
 } from "lucide-react";
@@ -27,6 +28,14 @@ export const sidebarItems: SidebarItem[] = [
     label: "Solicitações",
     icon: ClipboardEdit,
     href: "/solicitacoes",
+    permissions: ["inscricoes.view"],
+  },
+  // A fila e publica: a mesma tela que o estudante ve, aberta aqui para a
+  // responsavel conferir o que esta exposto sem sair do sistema.
+  {
+    label: "Lista de espera",
+    icon: ListOrdered,
+    href: "/classificacao",
     permissions: ["inscricoes.view"],
   },
   {

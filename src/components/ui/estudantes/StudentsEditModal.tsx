@@ -563,8 +563,8 @@ export function StudentsEditModal({
     [instituicoes],
   );
 
-  // A linha lotada continua na lista, marcada: esconder a opção deixaria a
-  // responsável sem entender por que a linha sumiu.
+  // A linha lotada continua na lista e pode ser escolhida: a capacidade é uma
+  // referência, não uma trava. A marca só avisa que vai passar do limite.
   const linhaOptions = useMemo(
     () =>
       linhas.map((linha) => {
@@ -580,6 +580,16 @@ export function StudentsEditModal({
       }),
     [linhas],
   );
+
+  const linhaEscolhida = linhas.find(
+    (linha) => String(linha.id) === form.linha_id,
+  );
+  const avisoLotacao =
+    linhaEscolhida &&
+    String(student?.linha_id ?? "") !== form.linha_id &&
+    (linhaEscolhida.vagas_restantes ?? 1) <= 0
+      ? `Linha lotada (${linhaEscolhida.ocupacao ?? "?"} de ${linhaEscolhida.max_capacity ?? "?"}). O estudante entra mesmo assim.`
+      : undefined;
 
   const cursoOptions = useMemo(
     () =>
@@ -1095,7 +1105,7 @@ export function StudentsEditModal({
               className="bg-white"
               containerClassName="md:col-span-4"
               disabled={linhasLoading || Boolean(linhasError)}
-              hint={linhasError || undefined}
+              hint={linhasError || avisoLotacao}
               label="Linha de transporte"
               onChange={(event) => setField("linha_id", event.target.value)}
               options={linhaOptions}

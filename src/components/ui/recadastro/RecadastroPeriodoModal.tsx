@@ -8,6 +8,7 @@ import {
   Textarea,
 } from "@/components/form/inputs";
 import { Modal } from "@/components/modal";
+import { formatRecadastroDate } from "@/components/ui/recadastro/recadastroPresentation";
 import type {
   PeriodoRecadastro,
   PeriodoRecadastroPayload,
@@ -29,6 +30,10 @@ export function RecadastroPeriodoModal({
   const [inicio, setInicio] = useState(periodo?.data_inicio ?? "");
   const [fim, setFim] = useState(periodo?.data_fim ?? "");
   const [observacoes, setObservacoes] = useState(periodo?.observacoes ?? "");
+  const [cronogramaAte, setCronogramaAte] = useState(
+    periodo?.cronograma_ate ?? "",
+  );
+  const [cronogramaInvalido, setCronogramaInvalido] = useState(false);
   const [inicioInvalido, setInicioInvalido] = useState(false);
   const [fimInvalido, setFimInvalido] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -46,10 +51,18 @@ export function RecadastroPeriodoModal({
       : inicio && fim < inicio
         ? "A data final deve ser igual ou posterior à inicial."
         : undefined;
+  // Opcional: vazio, o cronograma vai até o fim do recadastro.
+  const erroCronograma = cronogramaInvalido
+    ? "Informe uma data válida ou deixe em branco."
+    : cronogramaAte && fim && cronogramaAte < fim
+      ? "Escolha uma data igual ou posterior ao fim do recadastro."
+      : undefined;
+  const cronogramaHint =
+    cronogramaAte && !erroCronograma
+      ? `Só quem concluir o recadastro sem o cronograma poderá enviá-lo até ${formatRecadastroDate(cronogramaAte)}.`
+      : "Opcional. Em branco, o cronograma vai até o fim do recadastro, como os outros documentos.";
 
   async function save() {
-    if (saving) return;
-
     if (saving) return;
 
     setSubmitted(true);
@@ -58,6 +71,7 @@ export function RecadastroPeriodoModal({
       anoInvalido ||
       erroInicio ||
       erroFim ||
+      erroCronograma ||
       (semestre !== "1" && semestre !== "2")
     )
       return;
@@ -70,6 +84,7 @@ export function RecadastroPeriodoModal({
           semestre: semestre === "1" ? 1 : 2,
           data_inicio: inicio,
           data_fim: fim,
+          cronograma_ate: cronogramaAte || null,
           observacoes: observacoes || null,
         }),
       );
@@ -173,6 +188,19 @@ export function RecadastroPeriodoModal({
               variant="white"
             />
           </div>
+        </div>
+        <div className="w-full max-w-[26rem]">
+          <DateInput
+            disabled={saving}
+            error={submitted ? erroCronograma : undefined}
+            hint={cronogramaHint}
+            label="Cronograma de aulas até"
+            name="cronograma_ate"
+            onChange={(event) => setCronogramaAte(event.target.value)}
+            onInvalidDateChange={setCronogramaInvalido}
+            value={cronogramaAte}
+            variant="white"
+          />
         </div>
         <Textarea
           className="min-h-20"

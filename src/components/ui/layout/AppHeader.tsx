@@ -13,6 +13,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { PerfilAvatar } from "@/components/ui/perfil/PerfilAvatar";
+import { ROTEIROS_GESTAO } from "@/components/ui/tutorial/roteiros";
+import { TutorialButton } from "@/components/ui/tutorial/TutorialButton";
+import { getUserRoleLabel } from "@/components/ui/users/userPresentation";
 import { useAuth } from "@/hooks/use-auth";
 import { useAuthz } from "@/hooks/use-authz";
 import { cn } from "@/utils/cn";
@@ -65,7 +68,7 @@ export function AppHeader({
   }
 
   return (
-    <header className="sticky top-0 z-10 flex h-[70px] min-w-0 items-center justify-between gap-3 bg-white px-5 shadow-sm lg:px-8">
+    <header className="sticky top-0 z-20 flex h-[70px] min-w-0 items-center justify-between gap-3 bg-white px-5 shadow-sm lg:px-8">
       <Image
         alt="Prefeitura Municipal de Caraguatatuba"
         className="h-10 w-36 min-w-0 object-contain object-left sm:h-12 sm:w-44 lg:w-48"
@@ -85,6 +88,7 @@ export function AppHeader({
       </button>
 
       <div className="flex min-w-0 shrink-0 items-center gap-4">
+        <TutorialButton chave="gestao" roteiros={ROTEIROS_GESTAO} />
         <div className="relative h-10" ref={userMenuRef}>
           <button
             aria-expanded={isUserMenuOpen}
@@ -105,7 +109,7 @@ export function AppHeader({
                 {user?.name ?? "Gestor UNIBUS"}
               </span>
               <span className="block text-xs font-medium leading-4 text-brand-600/75">
-                Admin
+                {user ? getUserRoleLabel(user.roles[0]) : null}
               </span>
             </span>
             <ChevronDown

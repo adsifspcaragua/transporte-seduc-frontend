@@ -8,6 +8,7 @@ export const PORTAL_ENDPOINTS = {
     `/me/dispositivo/solicitacoes/${id}/concluir`,
   TRIPS: "/me/viagens",
   PRESENCES: "/me/presencas",
+  FREQUENCY: "/me/frequencia",
   ATTEMPTS: "/me/presencas/tentativas",
   REVIEW: (id: number) => `/me/presencas/tentativas/${id}/revisao`,
   RESOLVE_QR: "/presencas/resolver-qr",

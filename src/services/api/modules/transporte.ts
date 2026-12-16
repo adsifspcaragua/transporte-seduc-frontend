@@ -8,6 +8,7 @@ import {
   TRANSPORTE_ENDPOINTS,
   transporteEndpoint,
 } from "@/services/api/transporte-endpoints";
+import type { DiarioLinha } from "@/types/diario";
 import type {
   ConflitoViagem,
   IndicadoresPresenca,
@@ -116,6 +117,13 @@ export const transporteService = {
     >(`${transporteEndpoint("tentativas", id)}/revisao`, payload);
     return data;
   },
+  async diary(params: { linha_id: number; mes: string }) {
+    const { data } = await api.get<{ data: DiarioLinha }>(
+      `${TRANSPORTE_ENDPOINTS.presencas}/diario`,
+      { params },
+    );
+    return data.data;
+  },
   async indicators(params: TransporteFiltros = {}) {
     const { data } = await api.get<{ data: IndicadoresPresenca }>(
       `${TRANSPORTE_ENDPOINTS.presencas}/indicadores`,
@@ -135,6 +143,12 @@ export const indicadoresTransporteQuery = createCachedQuery(
   transporteService.indicators,
   QUERY_STALE_TIME_MS,
   ["indicadores", "linhas"],
+);
+
+export const diarioLinhaQuery = createCachedQuery(
+  transporteService.diary,
+  QUERY_STALE_TIME_MS,
+  ["presencas", "linhas"],
 );
 
 export const viagemReferenceQuery = createCachedQuery(

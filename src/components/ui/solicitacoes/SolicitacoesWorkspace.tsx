@@ -964,6 +964,10 @@ export function SolicitacoesWorkspace() {
           Deseja aprovar a inscrição de {approveTarget?.name}? O status será
           atualizado para aprovado.
         </p>
+        <p className="mt-2 text-sm text-slate-600">
+          O acesso ao Portal do Estudante é criado na hora, e o link para
+          definir a senha vai para o e-mail da inscrição.
+        </p>
         {actionError && (
           <p className="mt-3 rounded-md bg-danger-600/10 px-3 py-2 text-sm font-medium text-danger-600">
             {actionError}

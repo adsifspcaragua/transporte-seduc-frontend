@@ -2,6 +2,7 @@ import { api } from "@/services/api/client";
 import { API_ENDPOINTS } from "@/services/api/endpoints";
 import { sharePendingRequest } from "@/services/api/pending-request";
 import type {
+  ContaEstudanteCriada,
   Estudante,
   PaginatedEstudantes,
   UpdateEstudantePayload,
@@ -85,6 +86,16 @@ export const estudanteService = {
     const { data } = await api.put<LaravelDataResponse<Estudante>>(
       API_ENDPOINTS.ESTUDANTES.BY_ID(id),
       payload,
+    );
+
+    return data.data;
+  },
+
+  // Cria o login do estudante e envia ao e-mail do cadastro o link para ele
+  // definir a senha. A senha nunca passa pela equipe.
+  async createAccount(id: number) {
+    const { data } = await api.post<LaravelDataResponse<ContaEstudanteCriada>>(
+      API_ENDPOINTS.ESTUDANTES.CONTA(id),
     );
 
     return data.data;

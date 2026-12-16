@@ -1,5 +1,11 @@
 import type { InscricaoDocumento } from "@/types/inscricao";
 
+export type ContaEstudanteCriada = {
+  user_id: number;
+  estudante_id: number;
+  convite_enviado: boolean;
+};
+
 export type Estudante = {
   id: number;
   name: string;
@@ -25,6 +31,9 @@ export type Estudante = {
   observation: string | null;
   status: string | null;
   situacao: string | null;
+  // Inativo por não ter concluído este recadastro: volta a ativo quando o
+  // recadastro atrasado for aprovado.
+  recadastro_pendente?: { id: number; referencia: string | null } | null;
   linha_id: number | null;
   user_id: number | null;
   instituicao_id: number | null;

@@ -5,6 +5,7 @@ import { Button } from "@/components/buttons";
 import { Textarea } from "@/components/form/inputs";
 import { Modal } from "@/components/modal";
 import { DataTable } from "@/components/table";
+import { MeuDiario } from "@/components/ui/diario/MeuDiario";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { portalEstudanteService } from "@/services/api/modules/portal-estudante";
 import {
@@ -253,16 +254,27 @@ function TentativasList() {
 }
 
 export function PortalFrequenciaWorkspace() {
-  const [tab, setTab] = useState<"presencas" | "tentativas">("presencas");
+  const [tab, setTab] = useState<"calendario" | "presencas" | "tentativas">(
+    "calendario",
+  );
   return (
     <>
       <div>
         <h2 className="text-lg font-bold text-brand-700">Minha frequência</h2>
         <p className="mt-1 text-sm text-content-secondary">
-          Comprovantes individuais e acompanhamento das tentativas de registro.
+          Seu mês dia a dia, os comprovantes de embarque e as tentativas de
+          registro.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-tutorial="frequencia-abas">
+        <Button
+          fullWidth={false}
+          aria-pressed={tab === "calendario"}
+          variant={tab === "calendario" ? "primary" : "secondary"}
+          onClick={() => setTab("calendario")}
+        >
+          Calendário
+        </Button>
         <Button
           fullWidth={false}
           aria-pressed={tab === "presencas"}
@@ -280,7 +292,9 @@ export function PortalFrequenciaWorkspace() {
           Tentativas e revisões
         </Button>
       </div>
-      {tab === "presencas" ? <PresencasList /> : <TentativasList />}
+      {tab === "calendario" && <MeuDiario />}
+      {tab === "presencas" && <PresencasList />}
+      {tab === "tentativas" && <TentativasList />}
     </>
   );
 }
