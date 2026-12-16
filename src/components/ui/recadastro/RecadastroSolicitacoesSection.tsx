@@ -74,7 +74,10 @@ export function RecadastroSolicitacoesSection({
   onAnalyze,
 }: RecadastroSolicitacoesSectionProps) {
   return (
-    <section className="@container/solicitacoes min-w-0">
+    <section
+      className="@container/solicitacoes min-w-0"
+      data-tutorial="recadastro-solicitacoes"
+    >
       <div className="flex min-w-0 flex-col gap-5 @min-[68rem]/solicitacoes:flex-row @min-[68rem]/solicitacoes:items-start @min-[68rem]/solicitacoes:justify-between">
         <SectionHeader title="Solicitações de recadastro" icon={<Clock3 />} />
 

@@ -545,7 +545,7 @@ export function TransporteResourcePanel({
   );
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5" data-tutorial={`painel-${config.key}`}>
       {pageHeader ? (
         <>
           <PageHeader

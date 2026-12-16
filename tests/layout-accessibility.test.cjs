@@ -44,6 +44,10 @@ function loadComponent(file) {
         if (name === "@/services/api/modules/profile") {
           return { profileService: {} };
         }
+        // CSS Modules: o nome da classe basta para renderizar.
+        if (name.endsWith(".module.css")) {
+          return new Proxy({}, { get: (_, key) => String(key) });
+        }
         if (!name.startsWith("@/") && !name.startsWith(".")) {
           return require(name);
         }

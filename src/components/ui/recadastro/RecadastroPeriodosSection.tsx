@@ -48,7 +48,10 @@ export function RecadastroPeriodosSection({
   );
 
   return (
-    <section className="@container/periodos min-w-0 space-y-5">
+    <section
+      className="@container/periodos min-w-0 space-y-5"
+      data-tutorial="recadastro-periodos"
+    >
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
           <div>

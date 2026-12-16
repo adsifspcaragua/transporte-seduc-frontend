@@ -13,6 +13,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { PerfilAvatar } from "@/components/ui/perfil/PerfilAvatar";
+import { ROTEIROS_GESTAO } from "@/components/ui/tutorial/roteiros";
+import { TutorialButton } from "@/components/ui/tutorial/TutorialButton";
 import { getUserRoleLabel } from "@/components/ui/users/userPresentation";
 import { useAuth } from "@/hooks/use-auth";
 import { useAuthz } from "@/hooks/use-authz";
@@ -86,6 +88,7 @@ export function AppHeader({
       </button>
 
       <div className="flex min-w-0 shrink-0 items-center gap-4">
+        <TutorialButton chave="gestao" roteiros={ROTEIROS_GESTAO} />
         <div className="relative h-10" ref={userMenuRef}>
           <button
             aria-expanded={isUserMenuOpen}

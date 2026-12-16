@@ -162,7 +162,10 @@ export function MeuDiario() {
             />
           </div>
 
-          <p className="rounded-lg border border-brand-100 bg-brand-050/40 px-4 py-3 text-sm text-content-secondary">
+          <p
+            className="rounded-lg border border-brand-100 bg-brand-050/40 px-4 py-3 text-sm text-content-secondary"
+            data-tutorial="diario-dias"
+          >
             Você usa o ônibus em:{" "}
             <strong className="text-brand-700">
               {weekdaysLabel(diario.dias_semana)}
@@ -171,7 +174,10 @@ export function MeuDiario() {
             recadastro.
           </p>
 
-          <div className="rounded-xl border border-border-subtle bg-white p-3 sm:p-4">
+          <div
+            className="rounded-xl border border-border-subtle bg-white p-3 sm:p-4"
+            data-tutorial="diario-calendario"
+          >
             <div
               aria-hidden="true"
               className="mb-2 grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-content-muted sm:gap-2"

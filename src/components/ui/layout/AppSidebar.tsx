@@ -84,6 +84,7 @@ export function AppSidebar({
                   !expanded && "justify-center px-0",
                   isActive && "bg-brand-700",
                 )}
+                data-tutorial={`menu${item.href === "/" ? "-inicio" : item.href.replaceAll("/", "-")}`}
                 href={item.href}
                 key={item.label}
                 onClick={onNavigate}

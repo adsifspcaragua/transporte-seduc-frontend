@@ -16,6 +16,8 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/buttons";
 import { PageHeader } from "@/components/ui/layout/PageHeader";
 import { PerfilAvatar } from "@/components/ui/perfil/PerfilAvatar";
+import { ROTEIROS_ESTUDANTE } from "@/components/ui/tutorial/roteiros";
+import { TutorialButton } from "@/components/ui/tutorial/TutorialButton";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/utils/cn";
 import { PresencaOfflineAviso } from "./PresencaOfflineAviso";
@@ -66,6 +68,7 @@ export function PortalEstudanteLayout({ children }: { children: ReactNode }) {
           <span className="hidden max-w-48 truncate text-sm font-semibold text-brand-600 sm:block">
             {user?.name}
           </span>
+          <TutorialButton chave="estudante" roteiros={ROTEIROS_ESTUDANTE} />
           <Button
             aria-label="Sair do portal"
             fullWidth={false}
@@ -86,6 +89,7 @@ export function PortalEstudanteLayout({ children }: { children: ReactNode }) {
               allowed && (
                 <Link
                   className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                  data-tutorial="registrar-presenca"
                   href="/portal-estudante/presenca"
                 >
                   <QrCode className="size-5" />
@@ -119,7 +123,7 @@ export function PortalEstudanteLayout({ children }: { children: ReactNode }) {
                 ))}
               </div>
             </nav>
-            <main className="space-y-5">
+            <main className="space-y-5" data-tutorial="portal-conteudo">
               {user && <PresencaOfflineAviso userId={user.id} />}
               {children}
             </main>

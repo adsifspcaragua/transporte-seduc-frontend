@@ -28,7 +28,7 @@ export function TransporteIndicadores() {
   const result = useCachedQuery(indicadoresTransporteQuery, filters);
   const data = result.data;
   return (
-    <section className="space-y-5">
+    <section className="space-y-5" data-tutorial="indicadores">
       <SectionHeader
         title="Indicadores de presença"
         actions={

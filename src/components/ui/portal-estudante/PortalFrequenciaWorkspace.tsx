@@ -266,7 +266,7 @@ export function PortalFrequenciaWorkspace() {
           registro.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-tutorial="frequencia-abas">
         <Button
           fullWidth={false}
           aria-pressed={tab === "calendario"}

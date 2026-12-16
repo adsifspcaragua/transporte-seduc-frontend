@@ -74,7 +74,10 @@ export function DiarioClasseLinha() {
         description="Presenças e faltas do mês por estudante. A falta só conta nos dias da semana que o estudante escolheu usar o ônibus."
       />
 
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-border-subtle bg-white p-4">
+      <div
+        className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-border-subtle bg-white p-4"
+        data-tutorial="diario-filtros"
+      >
         <Select
           containerClassName="w-72 max-w-full"
           disabled={linhas.isLoading}
@@ -144,7 +147,10 @@ export function DiarioClasseLinha() {
               Nenhum estudante ativo nesta linha.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border-subtle bg-white">
+            <div
+              className="overflow-x-auto rounded-xl border border-border-subtle bg-white"
+              data-tutorial="diario-grade"
+            >
               <table className="w-full border-separate border-spacing-0 text-sm">
                 <caption className="sr-only">
                   Diário de classe da {diario.linha.name}
@@ -259,18 +265,20 @@ export function DiarioClasseLinha() {
             </div>
           )}
 
-          <DiarioLegenda />
+          <div className="space-y-2" data-tutorial="diario-legenda">
+            <DiarioLegenda />
 
-          {feriados.length > 0 && (
-            <p className="text-sm text-content-secondary">
-              <span className="font-semibold">
-                Feriados e dias sem operação:
-              </span>{" "}
-              {feriados
-                .map((dia) => `${dayMonthLabel(dia.data)} ${dia.feriado}`)
-                .join(" · ")}
-            </p>
-          )}
+            {feriados.length > 0 && (
+              <p className="text-sm text-content-secondary">
+                <span className="font-semibold">
+                  Feriados e dias sem operação:
+                </span>{" "}
+                {feriados
+                  .map((dia) => `${dayMonthLabel(dia.data)} ${dia.feriado}`)
+                  .join(" · ")}
+              </p>
+            )}
+          </div>
         </>
       )}
     </section>

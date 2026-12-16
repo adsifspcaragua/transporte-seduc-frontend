@@ -69,7 +69,11 @@ export function TransporteSectionWorkspace({ section }: { section: Section }) {
     .filter((item): item is TransporteConfig =>
       Boolean(item && canAny(item.view)),
     );
-  const nav = data.area && <TransporteSectionNav area={data.area} />;
+  const nav = data.area && (
+    <div data-tutorial={`${data.area}-nav`}>
+      <TransporteSectionNav area={data.area} />
+    </div>
+  );
   // A página de presenças também tem o diário, então não usa o atalho de
   // recurso único (que ocupa a página inteira com a tabela).
   const singleResource =
