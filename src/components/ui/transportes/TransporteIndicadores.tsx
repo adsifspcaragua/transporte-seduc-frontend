@@ -131,7 +131,7 @@ export function TransporteIndicadores() {
             ))}
           </div>
           <div className="rounded-xl border border-border-subtle bg-white p-5">
-            <TextSkeleton lines={["30%", "80%", "80%"]} />
+            <TextSkeleton lines={["30%", "80%", "75%"]} />
           </div>
         </section>
       )}
