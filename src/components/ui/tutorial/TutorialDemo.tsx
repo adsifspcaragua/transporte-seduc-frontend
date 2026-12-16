@@ -134,7 +134,7 @@ export function TutorialDemo({ demo }: { demo: DemoTutorial }) {
           </div>
           <div className={s.prazoLegenda}>
             <span>Recadastro</span>
-            <span className="text-amber-700">+ dias do cronograma</span>
+            <span className="text-amber-700">até a data do cronograma</span>
           </div>
         </div>
       )}

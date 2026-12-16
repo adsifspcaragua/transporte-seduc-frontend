@@ -185,10 +185,10 @@ export const ROTEIROS_GESTAO: RoteiroTutorial[] = [
         titulo: "Prazo extra do cronograma",
         texto: (
           <p>
-            No período, informe em{" "}
-            <strong>Prazo extra do cronograma de aulas</strong> quantos dias a
-            mais o estudante que ainda não tem o cronograma pode enviá-lo. Vale
-            só para esse documento e só para quem não enviou.
+            No período, escolha em <strong>Cronograma de aulas até</strong> a
+            data final para o estudante que ainda não tem o cronograma enviá-lo.
+            Vale só para esse documento e só para quem não enviou. Em branco,
+            ele vai até o fim do recadastro.
           </p>
         ),
       },

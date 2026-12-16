@@ -80,32 +80,21 @@ test("closing a period says how many students become inactive until they finish"
   );
 });
 
-test("the cronograma deadline adds the extra days to the end of the period", () => {
-  const { addDaysToDate, getCronogramaPrazoLabel } = loadPresentation();
-
-  assert.equal(addDaysToDate("2027-02-28", 15), "2027-03-15");
-  assert.equal(addDaysToDate("2027-12-25", 10), "2028-01-04");
-  assert.equal(addDaysToDate("", 3), null);
+test("the cronograma deadline shows the date chosen in the period", () => {
+  const { getCronogramaPrazoLabel } = loadPresentation();
 
   assert.equal(
     getCronogramaPrazoLabel({
       data_fim: "2027-02-28",
-      prazo_cronograma_dias: 15,
+      cronograma_ate: "2027-03-15",
     }),
-    "Cronograma de aulas: até 15/03/2027 (+15 dias)",
+    "Cronograma de aulas: até 15/03/2027",
   );
-  assert.equal(
-    getCronogramaPrazoLabel({
-      data_fim: "2027-02-28",
-      prazo_cronograma_dias: 1,
-    }),
-    "Cronograma de aulas: até 01/03/2027 (+1 dia)",
-  );
-  assert.equal(
-    getCronogramaPrazoLabel({
-      data_fim: "2027-02-28",
-      prazo_cronograma_dias: 0,
-    }),
-    "Cronograma de aulas: até o fim do recadastro",
-  );
+  // Sem data própria, ou no próprio fim, segue o recadastro.
+  for (const cronograma_ate of [null, "2027-02-28"]) {
+    assert.equal(
+      getCronogramaPrazoLabel({ data_fim: "2027-02-28", cronograma_ate }),
+      "Cronograma de aulas: até o fim do recadastro",
+    );
+  }
 });

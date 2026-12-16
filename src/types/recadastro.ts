@@ -12,9 +12,10 @@ export type PeriodoRecadastro = {
   referencia: string;
   data_inicio: string;
   data_fim: string;
-  // Dias depois do fim em que quem ainda não tinha o cronograma de aulas pode
-  // mandá-lo. `prazo_cronograma_ate` já é o fim mais esses dias.
-  prazo_cronograma_dias: number;
+  // Último dia para quem concluiu sem o cronograma de aulas mandá-lo, escolhido
+  // pela responsável (null: até o fim do recadastro). `prazo_cronograma_ate` é
+  // o prazo que de fato vale.
+  cronograma_ate: string | null;
   prazo_cronograma_ate: string | null;
   status: "Aberto" | "Fechado";
   observacoes: string | null;
@@ -223,7 +224,7 @@ export type PeriodoRecadastroPayload = {
   semestre: 1 | 2;
   data_inicio: string;
   data_fim: string;
-  prazo_cronograma_dias?: number;
+  cronograma_ate?: string | null;
   observacoes?: string | null;
 };
 

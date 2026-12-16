@@ -59,31 +59,18 @@ export function formatRecadastroDate(value: string | null | undefined) {
   return new Intl.DateTimeFormat("pt-BR").format(date);
 }
 
-/** Soma dias a uma data AAAA-MM-DD sem passar por fuso horário. */
-export function addDaysToDate(value: string, days: number) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  if (!year || !month || !day || !Number.isFinite(days)) return null;
-
-  const date = new Date(Date.UTC(year, month - 1, day + Math.trunc(days)));
-
-  return date.toISOString().slice(0, 10);
-}
-
 /**
- * Até quando quem não tinha o cronograma de aulas ainda pode enviá-lo. Zero
- * dias: o cronograma segue o recadastro, como os outros documentos.
+ * Até quando quem não tinha o cronograma de aulas ainda pode enviá-lo. Sem
+ * data própria, o cronograma segue o recadastro, como os outros documentos.
  */
 export function getCronogramaPrazoLabel(
-  periodo: Pick<PeriodoRecadastro, "data_fim" | "prazo_cronograma_dias">,
+  periodo: Pick<PeriodoRecadastro, "data_fim" | "cronograma_ate">,
 ) {
-  const dias = periodo.prazo_cronograma_dias ?? 0;
+  if (!periodo.cronograma_ate || periodo.cronograma_ate <= periodo.data_fim) {
+    return "Cronograma de aulas: até o fim do recadastro";
+  }
 
-  if (dias <= 0) return "Cronograma de aulas: até o fim do recadastro";
-
-  const ate = addDaysToDate(periodo.data_fim, dias);
-
-  return `Cronograma de aulas: até ${formatRecadastroDate(ate)} (+${dias} ${dias === 1 ? "dia" : "dias"})`;
+  return `Cronograma de aulas: até ${formatRecadastroDate(periodo.cronograma_ate)}`;
 }
 
 export function formatRecadastroDateTime(value: string | null | undefined) {
