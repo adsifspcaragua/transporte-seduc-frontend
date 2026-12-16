@@ -68,7 +68,7 @@ export function AppHeader({
   }
 
   return (
-    <header className="sticky top-0 z-10 flex h-[70px] min-w-0 items-center justify-between gap-3 bg-white px-5 shadow-sm lg:px-8">
+    <header className="sticky top-0 z-20 flex h-[70px] min-w-0 items-center justify-between gap-3 bg-white px-5 shadow-sm lg:px-8">
       <Image
         alt="Prefeitura Municipal de Caraguatatuba"
         className="h-10 w-36 min-w-0 object-contain object-left sm:h-12 sm:w-44 lg:w-48"
