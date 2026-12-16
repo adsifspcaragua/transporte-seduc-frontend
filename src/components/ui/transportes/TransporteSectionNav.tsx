@@ -23,7 +23,7 @@ const areas = {
       permissions: ["presencas.view"],
     },
     {
-      label: "Presenças registradas",
+      label: "Diário e presenças",
       href: "/embarques/presencas",
       permissions: ["presencas.view"],
     },

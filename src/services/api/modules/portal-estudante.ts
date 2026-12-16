@@ -1,6 +1,7 @@
 import { api } from "@/services/api/client";
 import { sharePendingRequest } from "@/services/api/pending-request";
 import { PORTAL_ENDPOINTS } from "@/services/api/portal-endpoints";
+import type { DiarioEstudante } from "@/types/diario";
 import type {
   PortalDataResponse,
   PortalDesafioPresenca,
@@ -43,6 +44,15 @@ export const portalEstudanteService = {
           { params },
         )
       ).data,
+  ),
+  diary: sharePendingRequest(
+    async (mes: string) =>
+      (
+        await api.get<PortalDataResponse<DiarioEstudante>>(
+          PORTAL_ENDPOINTS.FREQUENCY,
+          { params: { mes } },
+        )
+      ).data.data,
   ),
   attempts: sharePendingRequest(
     async (params: PortalPaginationParams = {}) =>
