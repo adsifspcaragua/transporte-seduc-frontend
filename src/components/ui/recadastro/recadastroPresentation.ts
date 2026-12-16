@@ -124,24 +124,52 @@ export function getRecadastroStatusLabel(status: string) {
 
 // Abrir e fechar valem para todos os estudantes na hora, por isso a tela pede
 // confirmação dizendo exatamente o que vai acontecer.
+/** O período aberto que será fechado ao confirmar: o próprio, ou o outro aberto. */
+export function getPeriodoQueFecha(
+  periodo: PeriodoRecadastro,
+  periodos: PeriodoRecadastro[],
+) {
+  if (periodo.status === "Aberto") return periodo;
+
+  return periodos.find(
+    (outro) => outro.id !== periodo.id && outro.status === "Aberto",
+  );
+}
+
+/**
+ * Fechar inativa quem não concluiu o recadastro, até concluir. `semRecadastro`
+ * é quantos serão inativados; null enquanto a contagem carrega.
+ */
+function avisoInativacao(semRecadastro: number | null) {
+  if (semRecadastro === 0) {
+    return "Todos os estudantes ativos já concluíram o recadastro: ninguém será inativado.";
+  }
+
+  const quem =
+    semRecadastro === null
+      ? "Quem não concluiu o recadastro fica"
+      : `${semRecadastro} estudante(s) que não concluíram o recadastro ficarão`;
+
+  return `${quem} inativo(s) até concluir. Ainda dá para enviar atrasado pela Área do Aluno, e o estudante volta a ficar ativo quando você aprovar.`;
+}
+
 export function getPeriodoToggleConfirmation(
   periodo: PeriodoRecadastro,
   periodos: PeriodoRecadastro[],
+  semRecadastro: number | null = null,
 ) {
   if (periodo.status === "Aberto") {
     return {
       title: `Fechar o recadastro ${periodo.referencia}?`,
       saveLabel: "Fechar recadastro",
       details: [
-        "Os estudantes deixam de enviar o recadastro e não conseguem mais corrigir pendências deste período.",
-        "Os recadastros já recebidos continuam disponíveis para análise.",
+        avisoInativacao(semRecadastro),
+        "Quem está em dia não envia mais nada deste período. Os recadastros já recebidos continuam disponíveis para análise.",
       ],
     };
   }
 
-  const outroAberto = periodos.find(
-    (outro) => outro.id !== periodo.id && outro.status === "Aberto",
-  );
+  const outroAberto = getPeriodoQueFecha(periodo, periodos);
 
   return {
     title: `Abrir o recadastro ${periodo.referencia}?`,
@@ -151,6 +179,7 @@ export function getPeriodoToggleConfirmation(
       ...(outroAberto
         ? [
             `O período ${outroAberto.referencia}, que está aberto, será fechado: só um recadastro fica aberto por vez.`,
+            avisoInativacao(semRecadastro),
           ]
         : []),
     ],

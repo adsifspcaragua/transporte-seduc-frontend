@@ -1039,6 +1039,12 @@ export function StudentsWorkspace({
               <div className="flex flex-col items-start gap-1">
                 <StatusBadge status={student.status} />
                 <SituacaoBadge situacao={student.situacao} />
+                {student.recadastro_pendente && (
+                  <span className="text-xs font-medium text-red-700">
+                    Recadastro {student.recadastro_pendente.referencia ?? ""}{" "}
+                    pendente
+                  </span>
+                )}
               </div>
             </div>
             <p className="text-xs font-medium text-slate-600">
@@ -1353,7 +1359,17 @@ function StudentDetailsModal({
                   <DetailItem
                     className="md:col-span-3"
                     label="Situação do benefício"
-                    value={<SituacaoBadge situacao={student.situacao} />}
+                    value={
+                      <span className="flex flex-col items-start gap-1">
+                        <SituacaoBadge situacao={student.situacao} />
+                        {student.recadastro_pendente && (
+                          <span className="text-xs font-medium text-red-700">
+                            Inativo até concluir o recadastro{" "}
+                            {student.recadastro_pendente.referencia ?? ""}
+                          </span>
+                        )}
+                      </span>
+                    }
                   />
                   <DetailItem
                     className="md:col-span-6"

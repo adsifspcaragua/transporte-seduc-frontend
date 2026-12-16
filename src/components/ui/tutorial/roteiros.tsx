@@ -172,7 +172,8 @@ export const ROTEIROS_GESTAO: RoteiroTutorial[] = [
         texto: (
           <p>
             Crie o período do semestre e abra quando for a hora. Só um fica
-            aberto por vez; fechar encerra o envio dos estudantes.
+            aberto por vez. Ao fechar, quem não concluiu o recadastro fica
+            inativo até enviar atrasado e você aprovar.
           </p>
         ),
       },

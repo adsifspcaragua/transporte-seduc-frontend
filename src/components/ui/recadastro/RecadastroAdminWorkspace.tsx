@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { Check, Plus, RefreshCw, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/buttons";
 import { Select, Textarea } from "@/components/form/inputs";
 import { Skeleton } from "@/components/loading";
@@ -27,7 +27,10 @@ import type {
 import { RecadastroPeriodoModal } from "./RecadastroPeriodoModal";
 import { RecadastroPeriodosSection } from "./RecadastroPeriodosSection";
 import { RecadastroSolicitacoesSection } from "./RecadastroSolicitacoesSection";
-import { getPeriodoToggleConfirmation } from "./recadastroPresentation";
+import {
+  getPeriodoQueFecha,
+  getPeriodoToggleConfirmation,
+} from "./recadastroPresentation";
 
 type ApiError = { message?: string; errors?: Record<string, string[]> };
 type Decision = "Aprovado" | "Rejeitado" | "Pendencia";
@@ -142,9 +145,33 @@ export function RecadastroAdminWorkspace({
   const [periodoSuccess, setPeriodoSuccess] = useState("");
   const [periodoParaAlternar, setPeriodoParaAlternar] =
     useState<PeriodoRecadastro | null>(null);
+  // Quantos ficarão inativos ao fechar: null enquanto a contagem carrega.
+  const [semRecadastro, setSemRecadastro] = useState<number | null>(null);
+  const periodoQueFechaId = periodoParaAlternar
+    ? getPeriodoQueFecha(periodoParaAlternar, periodos)?.id
+    : undefined;
   const confirmacaoPeriodo = periodoParaAlternar
-    ? getPeriodoToggleConfirmation(periodoParaAlternar, periodos)
+    ? getPeriodoToggleConfirmation(periodoParaAlternar, periodos, semRecadastro)
     : null;
+
+  useEffect(() => {
+    setSemRecadastro(null);
+    if (!periodoQueFechaId) return;
+
+    let ativo = true;
+    recadastroService
+      .listAusentes(periodoQueFechaId)
+      .then((resultado) => {
+        if (ativo) setSemRecadastro(resultado.data.length);
+      })
+      .catch(() => {
+        // Sem a contagem, o aviso fica genérico.
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [periodoQueFechaId]);
   const [selected, setSelected] = useState<SolicitacaoRecadastro | null>(null);
   const [decision, setDecision] = useState<Decision>("Aprovado");
   const [reason, setReason] = useState("");
@@ -232,15 +259,16 @@ export function RecadastroAdminWorkspace({
       setActionLoading(true);
       setFeedback("");
       setPeriodoSuccess("");
-      await recadastroService.setPeriodoAberto(
+      const resposta = await recadastroService.setPeriodoAberto(
         periodo.id,
         periodo.status !== "Aberto",
       );
       setPeriodoParaAlternar(null);
       setPeriodoSuccess(
-        periodo.status === "Aberto"
-          ? `Recadastro ${periodo.referencia} fechado.`
-          : `Recadastro ${periodo.referencia} aberto.`,
+        resposta.message ??
+          (periodo.status === "Aberto"
+            ? `Recadastro ${periodo.referencia} fechado.`
+            : `Recadastro ${periodo.referencia} aberto.`),
       );
       await loadData();
     } catch (error) {

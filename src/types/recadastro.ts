@@ -76,6 +76,9 @@ export type SituacaoRecadastro = {
   // Campos do cadastro que a responsável pediu para corrigir, já com o rótulo.
   campos_pendentes: CampoPendenteRecadastro[];
   pode_enviar: boolean;
+  // Inativo por não ter concluído o recadastro: envia atrasado e volta a
+  // ativo quando a responsável aprovar.
+  atrasado: boolean;
   prazo_matricula: boolean;
   prazo_cronograma: boolean;
   // Quem enviou sem o cronograma pode mandá-lo depois, até `prazo_ate`.

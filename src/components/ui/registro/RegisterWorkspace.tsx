@@ -3023,6 +3023,17 @@ export function RegisterWorkspace() {
           <PageHeader {...registerSteps[step]} />
         </div>
 
+        {studentFlow === "recadastro" && recadastro?.atrasado && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-5">
+            <p className="font-bold text-red-900">Seu cadastro está inativo</p>
+            <p className="mt-2 text-sm leading-6 text-red-900">
+              O recadastro {recadastro.periodo.referencia} não foi concluído no
+              prazo. Envie agora: o transporte volta quando a responsável
+              aprovar.
+            </p>
+          </div>
+        )}
+
         {(pendencia?.motivo || pendencia?.campos.length) && (
           <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-5">
             <p className="font-bold text-slate-800">

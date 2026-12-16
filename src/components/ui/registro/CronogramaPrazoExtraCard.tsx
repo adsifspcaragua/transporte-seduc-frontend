@@ -93,7 +93,16 @@ export function CronogramaPrazoExtraCard({
             Falta o cronograma de aulas
           </h2>
           <p className="mt-1 text-sm leading-6 text-amber-900">
-            Você pode enviá-lo até <strong>{prazo}</strong>.{" "}
+            {situacao.atrasado ? (
+              <>
+                O prazo terminou e seu cadastro ficou inativo. Envie o
+                cronograma: o transporte volta quando a responsável aprovar.{" "}
+              </>
+            ) : (
+              <>
+                Você pode enviá-lo até <strong>{prazo}</strong>.{" "}
+              </>
+            )}
             {situacao.token
               ? "Escolha o arquivo abaixo."
               : "Quando tiver o arquivo, entre de novo na Área do Aluno com o seu CPF."}

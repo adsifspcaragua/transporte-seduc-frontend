@@ -43,19 +43,41 @@ test("opening a period warns that every student can send and names the one that 
   assert.match(confirmacao.details[0], /Todos os estudantes/);
   assert.match(confirmacao.details[0], /01\/02\/2027 a 28\/02\/2027/);
   assert.match(confirmacao.details[1], /2026\/2.*será fechado/);
+  // Fechar o outro inativa quem não concluiu o recadastro dele.
+  assert.match(
+    getPeriodoToggleConfirmation(novo, [atual, novo], 4).details[2],
+    /^4 estudante\(s\) .* inativo/,
+  );
 
   assert.equal(getPeriodoToggleConfirmation(novo, [novo]).details.length, 1);
 });
 
-test("closing a period warns that pending corrections stop too", () => {
+test("closing a period says how many students become inactive until they finish", () => {
   const { getPeriodoToggleConfirmation } = loadPresentation();
   const aberto = periodo(1, "2026/2", "Aberto");
 
-  const confirmacao = getPeriodoToggleConfirmation(aberto, [aberto]);
+  const confirmacao = getPeriodoToggleConfirmation(aberto, [aberto], 3);
   assert.equal(confirmacao.title, "Fechar o recadastro 2026/2?");
   assert.equal(confirmacao.saveLabel, "Fechar recadastro");
-  assert.match(confirmacao.details[0], /não conseguem mais corrigir/);
+  assert.match(
+    confirmacao.details[0],
+    /^3 estudante\(s\) .* inativo\(s\) até concluir/,
+  );
+  assert.match(
+    confirmacao.details[0],
+    /volta a ficar ativo quando você aprovar/,
+  );
   assert.match(confirmacao.details[1], /continuam disponíveis para análise/);
+
+  assert.match(
+    getPeriodoToggleConfirmation(aberto, [aberto], 0).details[0],
+    /ninguém será inativado/,
+  );
+  // Enquanto a contagem carrega, o aviso não inventa número.
+  assert.match(
+    getPeriodoToggleConfirmation(aberto, [aberto]).details[0],
+    /^Quem não concluiu/,
+  );
 });
 
 test("the cronograma deadline adds the extra days to the end of the period", () => {
